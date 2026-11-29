@@ -1,11 +1,19 @@
 ---
 name: jb-stack-prefs
-description: Apply JB's stack preferences when choosing technologies, comparing repositories, designing JavaScript library APIs, or recording updated preferences.
+description: 'Routes stack decisions for JB to the relevant preferences, including web apps, PWAs, TypeScript libraries and CLIs. Use when starting a project, choosing or comparing technologies, designing a library API, or updating preferences.'
 ---
 
 # JB stack preferences
 
-Use JB's preferences to guide technology choices for the relevant use case. Read [web preferences](references/web.md) for SPAs, offline PWAs, Cloudflare websites and services, authentication, ORMs, and query builders.
+Identify the project type and load only the references relevant to the request before choosing technologies or writing code.
+
+For web projects, route by architecture before hosting:
+
+- [SPA-Web](references/spa-web.md): explicit SPAs and client-only PWAs, including offline-first apps.
+- [Static Web](references/static-web.md): explicitly static sites generated at build time.
+- [Unified Webapp](references/unified-webapp.md): one deployment serving both browser client and server logic. Use this for an unqualified request for a new Cloudflare web app (e.g. “Erstelle ein neues Repo für eine Webapp auf Cloudflare”); an explicit SPA or static-site request takes precedence.
+
+PWA capabilities are independent of this choice: if a PWA also needs a unified server, use Unified Webapp and design and verify offline behavior separately. Also consult Unified Webapp for remote UI data, authentication, or persistence when relevant to another web project.
 
 Read [repository tooling preferences](references/repository-tooling.md) for linting, formatting, bundling, Vite, and test-runner selection.
 
@@ -13,7 +21,7 @@ Read [TypeScript CLI preferences](references/cli.md) for CLI frameworks, prompts
 
 Read [Effect evaluation](references/effect.md) when considering Effect or proposing its adoption.
 
-Read [JavaScript library API design](references/js-api-design.md) when designing or reviewing a public library API, including its types, lifecycle, and package exports.
+Read [JavaScript library API design](references/js-api-design.md) when starting a TypeScript or JavaScript library or designing or reviewing its public API, including its types, lifecycle, and package exports.
 
 ## Apply preferences
 
