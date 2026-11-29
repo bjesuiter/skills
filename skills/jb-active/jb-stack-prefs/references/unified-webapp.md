@@ -1,21 +1,13 @@
-# Web stack preferences
+# Unified Webapp
 
-Confirmed by JB on 2026-10-09 in the initial `jb-stack-prefs` discussion. These are personal stack choices; release labels below reflect that discussion and need verification when selecting an actual dependency version.
+JB uses *unified webapp* for one deployment where the same Node.js server serves the browser client and runs the server logic. Cloudflare Workers is a separate runtime target for the same deployment model: it can provide Node.js API compatibility, but it does not run Node.js. Verify required APIs against the target runtime.
 
-## SPAs and offline PWAs
+- Preferred default: TanStack Start with React, especially for products (confirmed by JB on 2026-10-09). React is preferred for its library ecosystem.
+- For new Cloudflare web apps, generate project-specific code on demand without a stored scaffold or fixed layout.
 
-- Preferred default: SolidJS 1.x, JB's stable-branch choice for single-page web apps and PWAs with offline functionality.
-- Allowed for less important projects: SolidJS 2 RC. Keep this scoped to projects where JB accepts prerelease risk.
-- Offline functionality remains a project requirement to design and verify; the framework preference alone does not provide it.
+## Cloudflare Workers
 
-## Cloudflare services and websites with a server and frontend
-
-- Preferred default: TanStack Start with React, especially when developing a product.
-- Rationale: JB prefers the React variant for compatibility with the React library ecosystem.
-- Database: Cloudflare D1, with the Drizzle preference below applying to the ORM choice.
-- Object storage: Cloudflare R2 for S3-style storage.
-- Add other Cloudflare services as the product needs them.
-- Record the stack choices, not reusable starter code or a prescribed project layout. Generate app-specific code on demand instead of maintaining a scaffold or template repository.
+- Use D1 for relational data (see Drizzle below), R2 for S3-style object storage, and other Cloudflare services only as needed.
 
 ## Cloudflare app deployments
 

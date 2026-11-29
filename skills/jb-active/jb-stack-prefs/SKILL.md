@@ -7,7 +7,13 @@ description: 'Routes stack decisions for JB to the relevant preferences, includi
 
 Identify the project type and load only the references relevant to the request before choosing technologies or writing code.
 
-Read [web preferences](references/web.md) for web apps (including new Cloudflare repositories), SPAs, offline PWAs, UI server state, authentication, ORMs, and query builders. For a new Cloudflare web app, apply the Cloudflare preferences there and generate project-specific code on demand, without a stored scaffold or fixed layout.
+For web projects, route by architecture before hosting:
+
+- [SPA-Web](references/spa-web.md): explicit SPAs and client-only PWAs, including offline-first apps.
+- [Static Web](references/static-web.md): explicitly static sites generated at build time.
+- [Unified Webapp](references/unified-webapp.md): one deployment serving both browser client and server logic. Use this for an unqualified request for a new Cloudflare web app (e.g. “Erstelle ein neues Repo für eine Webapp auf Cloudflare”); an explicit SPA or static-site request takes precedence.
+
+PWA capabilities are independent of this choice: if a PWA also needs a unified server, use Unified Webapp and design and verify offline behavior separately. Also consult Unified Webapp for remote UI data, authentication, or persistence when relevant to another web project.
 
 Read [repository tooling preferences](references/repository-tooling.md) for linting, formatting, bundling, Vite, and test-runner selection.
 
