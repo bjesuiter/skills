@@ -5,6 +5,14 @@ JB uses *unified webapp* for one deployment where the same Node.js server serves
 - Preferred default: TanStack Start with React, especially for products (confirmed by JB on 2026-10-09). React is preferred for its library ecosystem.
 - For new Cloudflare web apps, generate project-specific code on demand without a stored scaffold or fixed layout.
 
+## Local execution
+
+Every app must run locally from a clean checkout with one documented dev command, synthetic fixtures, and no production credentials or live cloud deployment.
+
+- Use [MSW](https://mswjs.io/docs/integrations/browser) to mock external HTTP dependencies, especially authentication where the provider protocol permits it. Mock the provider at the network boundary, not the application guards. Keep normal session handling, token verification, and authorization. When HTTP mocks cannot exercise the normal flow, use a local test identity provider with test-only credentials and the same verification rules.
+- Browser MSW only intercepts browser requests. For Node.js SSR use [MSW for Node.js](https://mswjs.io/docs/integrations/node). For Workers-specific behavior, use the local Workers runtime, emulate bindings such as D1 and R2, and use local HTTP fakes where MSW interception is unavailable.
+- Exclude mocks and test credentials from production builds. Verify local startup, SSR, and signed-in, signed-out, and denied behavior when auth is present.
+
 ## Cloudflare Workers
 
 - Use D1 for relational data (see Drizzle below), R2 for S3-style object storage, and other Cloudflare services only as needed.
