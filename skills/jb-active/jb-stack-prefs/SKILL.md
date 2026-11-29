@@ -1,13 +1,13 @@
 ---
 name: jb-stack-prefs
-description: 'Apply JB’s stack preferences when starting a new Cloudflare web app or repository (e.g. „Erstelle ein neues Repo für eine Webapp auf Cloudflare“), choosing technologies, comparing repositories, designing JavaScript library APIs, or recording preference updates.'
+description: 'Routes stack decisions for JB to the relevant preferences, including web apps, PWAs, TypeScript libraries and CLIs. Use when starting a project, choosing or comparing technologies, designing a library API, or updating preferences.'
 ---
 
 # JB stack preferences
 
-For requests to create a new repo for a web app on Cloudflare, read [web preferences](references/web.md) before selecting the stack or writing code. Apply the Cloudflare stack and generate code for the specific app on demand; do not use a stored scaffold or prescribe a template layout.
+Identify the project type and load only the references relevant to the request before choosing technologies or writing code.
 
-Read [web preferences](references/web.md) also for SPAs, offline PWAs, UI server state, authentication, ORMs, and query builders.
+Read [web preferences](references/web.md) for web apps (including new Cloudflare repositories), SPAs, offline PWAs, UI server state, authentication, ORMs, and query builders. For a new Cloudflare web app, apply the Cloudflare preferences there and generate project-specific code on demand, without a stored scaffold or fixed layout.
 
 Read [repository tooling preferences](references/repository-tooling.md) for linting, formatting, bundling, Vite, and test-runner selection.
 
@@ -15,7 +15,7 @@ Read [TypeScript CLI preferences](references/cli.md) for CLI frameworks, prompts
 
 Read [Effect evaluation](references/effect.md) when considering Effect or proposing its adoption.
 
-Read [JavaScript library API design](references/js-api-design.md) when designing or reviewing a public library API, including its types, lifecycle, and package exports.
+Read [JavaScript library API design](references/js-api-design.md) when starting a TypeScript or JavaScript library or designing or reviewing its public API, including its types, lifecycle, and package exports.
 
 ## Apply preferences
 
