@@ -15,6 +15,22 @@ Confirmed by JB on 2026-10-09 in the initial `jb-stack-prefs` discussion. These 
 - Database: Cloudflare D1, with the Drizzle preference below applying to the ORM choice.
 - Object storage: Cloudflare R2 for S3-style storage.
 - Add other Cloudflare services as the product needs them.
+- Record the stack choices, not reusable starter code or a prescribed project layout. Generate app-specific code on demand instead of maintaining a scaffold or template repository.
+
+## Cloudflare app deployments
+
+Confirmed by JB on 2026-11-29.
+
+- Deploy new Cloudflare apps directly through Alchemy. For reproducible deployments, keep the infrastructure definition and stage-aware deploy command in the repository, and use the same command in CI with lockfile-pinned dependencies.
+- Keep Wrangler available for local tooling as needed; do not add a separate Wrangler deployment path.
+
+## UI server state and SSR
+
+Confirmed by JB on 2026-11-29 in the Cloudflare webapp stack follow-up.
+
+- Use TanStack Query to fetch and read all remote/server data displayed in the UI. Keep static content and local UI state outside Query.
+- For data needed in the initial SSR render, create a fresh `QueryClient` per server request and prefetch into it on the server. Dehydrate the server cache for transfer, then hydrate that state into the browser's `QueryClient`. In TanStack Start/Router with React, use the [Router SSR Query integration](https://tanstack.com/router/latest/docs/integrations/query) (`setupRouterSsrQueryIntegration`) to handle the transfer and hydration.
+- Share query keys and options between server prefetch and UI reads. Set an explicit `staleTime` appropriate to each data set's freshness needs. On a hard reload, verify the browser reuses fresh prefetched data without a redundant immediate request, and that normal invalidation and refetch still work.
 
 ## Authentication and payments
 

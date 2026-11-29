@@ -1,11 +1,13 @@
 ---
 name: jb-stack-prefs
-description: Apply JB's stack preferences when choosing technologies, comparing repositories, designing JavaScript library APIs, or recording updated preferences.
+description: 'Apply JB’s stack preferences when starting a new Cloudflare web app or repository (e.g. „Erstelle ein neues Repo für eine Webapp auf Cloudflare“), choosing technologies, comparing repositories, designing JavaScript library APIs, or recording preference updates.'
 ---
 
 # JB stack preferences
 
-Use JB's preferences to guide technology choices for the relevant use case. Read [web preferences](references/web.md) for SPAs, offline PWAs, Cloudflare websites and services, authentication, ORMs, and query builders.
+For requests to create a new repo for a web app on Cloudflare, read [web preferences](references/web.md) before selecting the stack or writing code. Apply the Cloudflare stack and generate code for the specific app on demand; do not use a stored scaffold or prescribe a template layout.
+
+Read [web preferences](references/web.md) also for SPAs, offline PWAs, UI server state, authentication, ORMs, and query builders.
 
 Read [repository tooling preferences](references/repository-tooling.md) for linting, formatting, bundling, Vite, and test-runner selection.
 
