@@ -1,38 +1,40 @@
 ---
 name: jb-stack-prefs
-description: 'Routes stack decisions for JB to the relevant preferences, including web apps, PWAs, TypeScript libraries and CLIs. Use when starting a project, choosing or comparing technologies, designing a library API, or updating preferences.'
+description: Read or update JB's shared stack preferences (also called jb-pref-stacks). Use when starting a project, choosing or comparing technologies, designing a library API, or when JB asks to save or change a stack preference.
 ---
 
 # JB stack preferences
 
-Identify the project type and load only the references relevant to the request before choosing technologies or writing code.
+The Gist is the source of truth for JB's preferences across chats. Use fresh Gist data for each request.
 
-For web projects, route by architecture before hosting:
+## Read preferences
 
-- [SPA-Web](references/spa-web.md): explicit SPAs and client-only PWAs, including offline-first apps.
-- [Static Web](references/static-web.md): explicitly static sites generated at build time.
-- [Unified Webapp](references/unified-webapp.md): one deployment serving both browser client and server logic. Use this for an unqualified request for a new Cloudflare web app (e.g. “Erstelle ein neues Repo für eine Webapp auf Cloudflare”); an explicit SPA or static-site request takes precedence.
+Read the topic index, then substitute each relevant filename from the index for `<filename>`:
 
-PWA capabilities are independent of this choice: if a PWA also needs a unified server, use Unified Webapp and design and verify offline behavior separately. Also consult Unified Webapp for remote UI data, authentication, or persistence when relevant to another web project.
-
-Read [repository tooling preferences](references/repository-tooling.md) for linting, formatting, bundling, Vite, and test-runner selection.
-
-Read [TypeScript CLI preferences](references/cli.md) for CLI frameworks, prompts, git hooks, and release tooling, including options under evaluation.
-
-Read [Effect evaluation](references/effect.md) when considering Effect or proposing its adoption.
-
-Read [JavaScript library API design](references/js-api-design.md) when starting a TypeScript or JavaScript library or designing or reviewing its public API, including its types, lifecycle, and package exports.
-
-## Apply preferences
+```bash
+jb_stack_gist=https://gist.github.com/bjesuiter/048b9ef18492ef145677cd838194e53c
+gh gist view "$jb_stack_gist" --filename jb-stack-preferences.md --raw
+gh gist view "$jb_stack_gist" --filename '<filename>' --raw
+```
 
 - For new work, select the preferred stack for the use case, accounting for the project's constraints and JB's explicit instructions.
-- For existing repositories, inspect dependencies and documented decisions before comparing them with these preferences. Explain differences and their implications; preserve established choices unless the task includes a stack change.
-- Separate JB's current defaults from upstream maturity and maintenance. Check current official sources when release status, compatibility, or maintenance affects a recommendation. The recorded version choices describe JB's preference at the confirmation date.
-- Call a choice legacy in JB's projects only when JB or a repository decision identifies it as superseded. A different stack alone is insufficient evidence. Record replacements with their use case when confirmed.
-- Keep evaluating options and deliberate alternatives distinct from defaults.
+- For existing repositories, inspect dependencies and documented decisions before comparing them with these preferences. Explain differences and their implications. Preserve established choices unless the task includes a stack change.
+- Treat recorded versions as preferences at their confirmation date. Check current official sources when release status, compatibility, or maintenance affects a recommendation.
+- Treat a choice as legacy in JB's projects only when JB or a repository decision identifies it as superseded. Keep candidates and deliberate alternatives distinct from defaults.
+- If the Gist is unavailable, report the access failure and distinguish any recommendation you can still make from a confirmed JB preference.
 
-## Maintain preferences
+## Update preferences
 
-When a discussion produces a new recommendation, record its use case, rationale, relevant constraints, date, and source in the appropriate reference. Mark an agent recommendation as a candidate until JB endorses or adopts it; JB's explicit choices are confirmed preferences.
+When JB asks to record or change a preference, save it in the Gist from the current chat, regardless of the current project. Use `gh` authenticated as the Gist owner.
 
-Update an existing entry when its preference changes. Preserve a superseded choice only when it helps explain existing repositories, and name its replacement and scope. Keep each preference in one reference and add a link here when introducing another use-case group.
+1. Clone the latest Gist into a temporary directory:
+
+   ```bash
+   jb_stack_gist=https://gist.github.com/bjesuiter/048b9ef18492ef145677cd838194e53c
+   jb_stack_checkout=$(mktemp -d)
+   gh gist clone "$jb_stack_gist" "$jb_stack_checkout"
+   ```
+
+2. Use the index in the clone to find the relevant topic. Update the existing entry in place. Record the use case, rationale, constraints, date, and source when available. Mark agent recommendations as candidates until JB endorses or adopts them. Keep a superseded preference only if it explains an existing project, and identify its replacement and scope. Add new topics as Markdown files and link them in the Gist index.
+3. Review the diff, stage the intended files, commit, and push from the Gist checkout. A regular push protects concurrent edits. If it is rejected because the Gist advanced, reapply the intended edit to the latest version, review it, and retry. Preserve other edits and surface any conflict that requires JB's decision.
+4. Re-read the affected files from the Gist with `gh gist view --filename … --raw` and confirm the saved change. Report any access or push failure if the update could not be saved.
