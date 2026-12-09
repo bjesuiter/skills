@@ -53,7 +53,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 - `mcporter` — MCP server/tool management CLI
 - `jb-bgproc` — Consolidated background-process workflow, validated against `bgproc` 0.3.0; replaces the separate official `bgproc` skill
 - `jb-tuna-script` — Create executable scripts for the Tuna macOS launcher
-- `jb-worktree` — Git worktree management via `wtp`
+- `jb-worktree` — Git worktree management with native T3 Code tools or `git twig`
 - [`finish-t3`](skills/jb-in-progress/finish-t3/SKILL.md) (draft) — Check OpenLoops and unsaved work, then finish a T3 worktree and archive; optional deep-check covers unique ignored data
 
 ### Platform-Specific
