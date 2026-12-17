@@ -98,6 +98,10 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 - [`integrate`](skills/jb-in-progress/integrate/SKILL.md) — Merge locally and push the target branch. Use `integrate pr` to merge through GitHub. Install `prepare-merge` alongside it. Awaiting testing. Discoverable through the Skills CLI.
 - [`prepare-merge`](skills/jb-in-progress/prepare-merge/SKILL.md) — Prepare a branch locally. Use `prepare-merge pr` to prepare a GitHub PR and leave it open. Awaiting testing. Discoverable through the Skills CLI.
 
+## Skill candidates
+
+- [`unlazy`](https://github.com/Leonxlnx/unlazy) — Candidate for a future non-frontier model profile. Breaks complex tasks into smaller steps with explicit completion checks.
+
 ## Retired skills
 
 See the [retirement history](skills/deprecated/README.md) for replacements and archived versions.
