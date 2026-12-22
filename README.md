@@ -95,8 +95,17 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 
 ## In progress
 
+- [`repo-cheef`](skills/jb-in-progress/repo-cheef/SKILL.md) — Coordinate T3 topic threads, verify feature delivery, and route authorized integration to `integrate`.
 - [`integrate`](skills/jb-in-progress/integrate/SKILL.md) — Merge locally and push the target branch. Use `integrate pr` to merge through GitHub. Install `prepare-merge` alongside it. Awaiting testing. Discoverable through the Skills CLI.
 - [`prepare-merge`](skills/jb-in-progress/prepare-merge/SKILL.md) — Prepare a branch locally. Use `prepare-merge pr` to prepare a GitHub PR and leave it open. Awaiting testing. Discoverable through the Skills CLI.
+
+To try the full Repo Cheef workflow, install the three skills together from the same checkout. Run this from the root of this repository on the host where the T3 Code agent runs.
+
+```bash
+npx -y skills add -g . --skill repo-cheef integrate prepare-merge --agent codex -y --copy
+```
+
+`repo-cheef` coordinates topic threads and routes authorized merges to `integrate`, which uses the preparation instructions from `prepare-merge`.
 
 ## Retired skills
 
