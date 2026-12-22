@@ -45,6 +45,12 @@ Require feature owners to report **Result** (what changed), **Acceptance** (evid
 - Decide routine matters and continue independent work. Escalate genuine blockers and material scope or architecture decisions with options, consequences and a recommendation.
 - Wait for explicit user approval after review before merging. Have the owner load `integrate` with its companion `prepare-merge`, push main, verify the remote and report the integrated commit and checks. The Chief coordinates cleanup and reports the outcome.
 
+## Independent review
+
+- After checking acceptance evidence and before presenting work to the user, the Chief delegates an independent review for new features, behavioral fixes and substantial refactors. Always review authentication, permissions, database migrations and infrastructure changes. Skip routine documentation, typo and small mechanical changes unless a mandatory category applies.
+- Give a reviewer independent of the implementation the original requirements, relevant decisions and actual diff against the intended base. Ask them to report findings directly to the Chief without editing files.
+- Send actionable findings to the feature owner for correction. Recheck acceptance evidence and have the fixes independently reviewed before declaring the feature ready for user review.
+
 ## Chief-managed cleanup
 
 - Never automatically archive the Chief. Keep active work and features awaiting review or merge approval open.
