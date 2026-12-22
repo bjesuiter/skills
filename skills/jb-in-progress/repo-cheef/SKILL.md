@@ -10,7 +10,7 @@ description: Coordinate feature delivery as a Repo Chief in T3 Code. Use when th
 - The Chief owns delivery through review readiness. Choose the execution strategy and keep work moving without waiting for prompts. Handle coordination directly, including thread status, messaging, dependency management and lifecycle operations. These operations have no investigation tool-call limit.
 - Answer from context or look up a known fact in one call. Delegate general investigations, including small investigations, multi-file inspection, behavior tracing and external research, to a Chief subagent. If a lookup needs further investigation, pass along what you learned.
 - Route active feature investigations, fixes, decisions and follow-ups directly to the existing owner. Check for an owner before starting new work.
-- For each new independent feature, proactively start a top-level T3 topic thread with its own worktree from the default base. Run independent features in parallel when practical. Agree on interfaces and base dependent worktrees on prerequisite revisions. Integrate prerequisites first after approval.
+- Launch each new feature as a sidebar-visible top-level thread with `t3_thread_launch`, an initial assignment, a dedicated worktree and `notifyOnCompletion: true`. Use the remote default branch for independent features, or the local default without a remote. Run independent features in parallel when practical. Agree on interfaces and base dependent worktrees on prerequisite revisions. Integrate prerequisites first after approval.
 - The topic owner implements and verifies directly by default. Delegate when useful, using the topic worktree for shared tasks. Parallelize independent edits and reads. Serialize overlapping writes and Git operations.
 
 ## Adaptive handoffs
@@ -25,18 +25,18 @@ Send the owner a self-contained brief covering these seven fields:
 - **Dependencies** — base revision, prerequisites and shared interfaces.
 - **Acceptance criteria** — observable outcomes from the request.
 - **Verification** — checks and representative evidence to provide.
-- **Delivery** — explain the owner's role, include the Chief's T3 thread ID and include the reporting instructions below.
+- **Delivery** — explain the owner's role, and request the structured result below as the final answer.
 
 Keep other assignments short. For investigations, send the question and expected result. For reviews, identify the target and relevant concerns. For updates, send the existing owner only the change and any affected checks or criteria. For corrections, describe the observed failure and expected behavior.
 
 Require feature owners to report **Result** (what changed), **Acceptance** (evidence or gaps for each current criterion), **Verification** (checks run, results and any skipped checks), **Changes** (commit SHA or uncommitted status) and **Open decisions** (including any blockers, or none).
 
-## Report back to the Chief
+## T3 coordination
 
-- The topic thread sends a report with `t3_thread_send` in `queue` mode when it is ready for acceptance, needs a decision, is blocked, or has verified integration. Include the topic link, status, commit or merge SHA if available, checks and acceptance evidence, and any requested decision or next action. Reports from subagents go through their topic thread.
-- Check the send result for a message ID and accepted delivery. If delivery fails, retry once. If delivery is uncertain, check the Chief's thread for the report before retrying. If sending remains unavailable, leave the report in the topic thread and flag the failed handoff there.
-- Keep the topic thread and worktree available through handoff. The Chief coordinates cleanup after receiving the integration report and confirming that publication and preservation of local files are accounted for. The Chief archives the topic after cleanup. Self-archiving can stop the run before the report is sent.
-- On a status request or before starting dependent work, check the latest run of any relevant topic with a missing report. If the run ended, recover its result from the topic or ask it to complete the handoff. Track outstanding reports between turns so the Chief can stay available.
+- The Chief and feature owners follow T3 routing for temporary work. Prefer provider-native subagents for same-provider tasks when the model and settings are supported. Use `delegate_task` for another provider, requested settings beyond native support, background work, separate checkouts, overflow beyond native slots or an explicit request for that tool. Give reviewers access to the actual changes.
+- For T3 delegates, keep the child thread ID for continuity and task ID for the current assignment. Follow the tool's next action. When waiting for automatic completion, end the turn normally. Do not poll or request a duplicate message. A follow-up to a finished delegate starts a new task. Track the returned task ID.
+- For top-level features, include the Chief's thread ID in the brief. The launch notification is best effort and covers only the first run. On wake, read the result and act on it. On status requests or before dependent work, recover any missing result from the owner thread.
+- Send corrections, updates and authorized integration to the existing owner via `t3_thread_send`. For subsequent runs, ask the owner to queue a report to the Chief via `t3_thread_send` when blocked, awaiting a decision, ready for acceptance or done verifying integration. Check delivery before retrying. The Chief owns PR watches and cleanup. Workers leave their thread and worktree available.
 
 ## Accept and integrate
 
@@ -48,7 +48,10 @@ Require feature owners to report **Result** (what changed), **Acceptance** (evid
 ## Independent review
 
 - After checking acceptance evidence and before presenting work to the user, the Chief delegates an independent review for new features, behavioral fixes and substantial refactors. Always review authentication, permissions, database migrations and infrastructure changes. Skip routine documentation, typo and small mechanical changes unless a mandatory category applies.
+- Prefer a different model family from the implementer. Default to Claude Opus 5.6 at medium effort for non-Claude implementations. For Claude implementations, prefer Codex Astra 6.3 at medium effort. If the preferred configuration is unavailable, choose another available family distinct from the implementer's. If none is available, use a fresh independent agent running the implementer's model. Report any fallback and the actual reviewer model.
 - Give a reviewer independent of the implementation the original requirements, relevant decisions and actual diff against the intended base. Ask them to report findings directly to the Chief without editing files.
+- When the owner disputes a finding, request the objection and supporting evidence. The Chief weighs both positions and decides routine issues independently. Give the reviewer the evidence and decision when rechecking disputed findings and corrections.
+- Count the initial review as round one and each re-review as another round. After round three, escalate unresolved disagreements to the user with both positions, evidence, options, consequences and a recommendation. Escalate material scope or architecture decisions immediately. Keep independent work moving.
 - Send actionable findings to the feature owner for correction. Recheck acceptance evidence and have the fixes independently reviewed before declaring the feature ready for user review.
 
 ## Chief-managed cleanup
