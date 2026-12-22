@@ -32,13 +32,19 @@ Derive the brief from conversation, summarize it to the user and start immediate
 
 ## Verify acceptance and review
 
-Compare evidence with the request, subsequent decisions and every criterion. Return gaps to the owner and reassess. Have the owner run changed user-facing CLI commands and provide representative output showing target, result and required action. Status examples must include an unchanged case and distinguish actionable from informational differences.
+The Chief always checks acceptance directly, even when independent review is skipped. Compare evidence with the request, subsequent decisions and every criterion. Return gaps to the owner and reassess. Have the owner run changed user-facing CLI commands and provide representative output showing target, result and required action. Status examples must include an unchanged case and distinguish actionable from informational differences.
 
-After acceptance checks and before user review, the Chief delegates independent review of features, behavioral fixes and substantial refactors. Always review authentication, permissions, migrations and infrastructure. Otherwise skip trivial mechanical or documentation changes.
+After acceptance, decide whether to delegate independent review before presenting work to the user:
+
+1. Follow the user's explicit review or skip instruction for this task.
+2. Otherwise, review only if the repository's `AGENTS.md` explicitly opts in (e.g. “Automatically review significant changes using the repo-cheef independent review workflow.”). For opted-in repositories, review features, behavioral fixes, substantial refactors and all authentication, permissions, migration or infrastructure changes. Skip routine documentation and mechanical edits outside those categories.
+3. Without opt-in, proceed to user review without spawning a reviewer.
+
+When independent review applies:
 
 - Give an independent reviewer the requirements, decisions and actual diff against the intended base. Request findings directly, without edits.
 - For Claude implementations prefer Codex Astra 6.3, otherwise Claude Opus 5.6, both medium effort. If unavailable, prefer another family distinct from the implementer's, then a fresh agent using the implementer's model. Report actual model and fallback.
-- Route fixes to the owner. Require evidence for objections, weigh both sides and decide routine disputes. Recheck acceptance and provide evidence and decisions for independent re-review of fixes and disputed findings.
+- Route fixes to the owner. Require evidence for objections, weigh both sides and decide routine disputes. Recheck acceptance after every correction. Verify straightforward fixes directly. Unless the user directs otherwise, request independent re-review only for substantial fixes, disputed findings or new risk. Include evidence and decisions.
 - Count initial review as round one. Each re-review adds one round. After round three, escalate unresolved disputes with both positions, evidence, options, consequences and a recommendation.
 
 ## Integrate and clean up
