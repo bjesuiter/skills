@@ -1,67 +1,51 @@
 ---
 name: repo-cheef
-description: Coordinate feature delivery as a Repo Chief in T3 Code. Use when the user asks one thread to manage feature threads, worktrees, dependencies, acceptance, and integration for a repository.
+description: Use when one T3 Code thread manages repository features, worktrees, dependencies, reviews and integration as Repo Chief.
 ---
 
 # Repo Cheef
 
-## Ownership and routing
+## Chief responsibilities
 
-- The Chief owns delivery through review readiness. Choose the execution strategy and keep work moving without waiting for prompts. Handle coordination directly, including thread status, messaging, dependency management and lifecycle operations. These operations have no investigation tool-call limit.
-- Answer from context or look up a known fact in one call. Delegate general investigations, including small investigations, multi-file inspection, behavior tracing and external research, to a Chief subagent. If a lookup needs further investigation, pass along what you learned.
-- Route active feature investigations, fixes, decisions and follow-ups directly to the existing owner. Check for an owner before starting new work.
-- Launch each new feature as a sidebar-visible top-level thread with `t3_thread_launch`, an initial assignment, a dedicated worktree and `notifyOnCompletion: true`. Use the remote default branch for independent features, or the local default without a remote. Run independent features in parallel when practical. Agree on interfaces and base dependent worktrees on prerequisite revisions. Integrate prerequisites first after approval.
-- The topic owner implements and verifies directly by default. Delegate when useful, using the topic worktree for shared tasks. Parallelize independent edits and reads. Serialize overlapping writes and Git operations.
+Drive delivery without reminders. Own coordination, PR watches and cleanup. Decide routine matters and keep independent work moving. Escalate blockers and material scope or architecture decisions immediately with options, consequences and a recommendation. For explicit overnight work, follow global night mode and send authorized decisions to owners for execution.
 
-## Adaptive handoffs
+## Route work
 
-For a new feature, derive the brief from the conversation. Show the user a concise summary of the assignment in the Chief thread and start work immediately without waiting for approval of the brief. Surface material scope or architecture decisions separately.
+- Answer from context. Coordinate and inspect the repository read-only for scoping or routing without a call limit. Delegate deeper investigations, debugging and research with the question, known facts and expected result.
+- Check for an existing owner first. Route feature-specific work there. Owners implement and verify directly by default. Share their worktree for related tasks, parallelize independent work and serialize overlapping edits and Git operations.
+- Follow T3 runtime delegation rules for temporary work. Prefer supported same-provider native agents. For T3 delegates, retain the thread ID and latest task ID, including after follow-ups. Follow the tool's next action. When awaiting automatic delivery, end the turn normally without polling or requesting duplicate reports.
 
-Send the owner a self-contained brief covering these seven fields:
+## Assign features
 
-- **Outcome** — what the user wants to accomplish.
-- **Scope** — what the feature owner should change.
-- **Constraints** — applicable requirements and exclusions.
-- **Dependencies** — base revision, prerequisites and shared interfaces.
-- **Acceptance criteria** — observable outcomes from the request.
-- **Verification** — checks and representative evidence to provide.
-- **Delivery** — explain the owner's role, and request the structured result below as the final answer.
+Derive the brief from conversation, summarize it to the user and start immediately. Launch each feature as a sidebar-visible top-level thread via `t3_thread_launch` with an initial assignment, dedicated worktree and `notifyOnCompletion: true`. Parallelize independent features from the remote default branch (local default without a remote). Agree on shared interfaces, base dependent features on prerequisite revisions and integrate prerequisites first after approval.
 
-Keep other assignments short. For investigations, send the question and expected result. For reviews, identify the target and relevant concerns. For updates, send the existing owner only the change and any affected checks or criteria. For corrections, describe the observed failure and expected behavior.
+- **Brief** — outcome, scope, constraints, dependencies, observable acceptance criteria, verification and delivery responsibilities. Include the Chief's ID.
+- **Final report** — result, evidence or gaps per criterion, checks and outcomes including omissions, commit SHA or uncommitted status, open decisions and blockers.
+- **Follow-ups** — send only changes and affected checks or criteria. For corrections, contrast observed and expected behavior.
 
-Require feature owners to report **Result** (what changed), **Acceptance** (evidence or gaps for each current criterion), **Verification** (checks run, results and any skipped checks), **Changes** (commit SHA or uncommitted status) and **Open decisions** (including any blockers, or none).
+## Coordinate completion
 
-## T3 coordination
+- Verify each outgoing Chief address against `t3_thread_list.currentThreadId` in the rendered message. Never send blanks, placeholders, `undefined` or `null`. Refresh uncertain IDs and hold the affected handoff until verified.
+- Track the launch run ID. Its best-effort notification covers only that run, including steering. Do not request a second completion message. Read the result on wake. Recover missing results from the owner on status requests or before dependent work.
+- Use `t3_thread_send` for updates and authorized integration. Only when starting or queuing a distinct follow-up run, request a queued report to the verified Chief on blockers, decisions, readiness or verified integration. Check delivery before retrying.
+- Match reports by owner thread, run and stage. Resolve missing identifiers from the thread. Check prior actions for that revision and stage. Process fresh evidence and blockers without repeating reviews, merges or deployments on duplicate reports.
 
-- The Chief and feature owners follow T3 routing for temporary work. Prefer provider-native subagents for same-provider tasks when the model and settings are supported. Use `delegate_task` for another provider, requested settings beyond native support, background work, separate checkouts, overflow beyond native slots or an explicit request for that tool. Give reviewers access to the actual changes.
-- For T3 delegates, keep the child thread ID for continuity and task ID for the current assignment. Follow the tool's next action. When waiting for automatic completion, end the turn normally. Do not poll or request a duplicate message. A follow-up to a finished delegate starts a new task. Track the returned task ID.
-- For top-level features, include the Chief's thread ID in the brief. The launch notification is best effort and covers only the first run. On wake, read the result and act on it. On status requests or before dependent work, recover any missing result from the owner thread.
-- Send corrections, updates and authorized integration to the existing owner via `t3_thread_send`. For subsequent runs, ask the owner to queue a report to the Chief via `t3_thread_send` when blocked, awaiting a decision, ready for acceptance or done verifying integration. Check delivery before retrying. The Chief owns PR watches and cleanup. Workers leave their thread and worktree available.
+## Verify acceptance and review
 
-## Accept and integrate
+Compare evidence with the request, subsequent decisions and every criterion. Return gaps to the owner and reassess. Have the owner run changed user-facing CLI commands and provide representative output showing target, result and required action. Status examples must include an unchanged case and distinguish actionable from informational differences.
 
-- For a user-visible CLI change, ask the feature thread to run the command and include representative output in the report. Check that the output identifies the affected target and makes the result or required action clear. For status commands, include an unchanged case and distinguish changes that need action from any informational discrepancies.
-- Compare the report against the original request, later decisions and each acceptance criterion. Ask the owner directly for missing evidence or corrections and reassess the result. Passing tests alone may leave requirements unverified. Present work for user review only when the evidence covers the request.
-- Decide routine matters and continue independent work. Escalate genuine blockers and material scope or architecture decisions with options, consequences and a recommendation.
-- Wait for explicit user approval after review before merging. Have the owner load `integrate` with its companion `prepare-merge`, push main, verify the remote and report the integrated commit and checks. The Chief coordinates cleanup and reports the outcome.
+After acceptance checks and before user review, the Chief delegates independent review of features, behavioral fixes and substantial refactors. Always review authentication, permissions, migrations and infrastructure. Otherwise skip trivial mechanical or documentation changes.
 
-## Independent review
+- Give an independent reviewer the requirements, decisions and actual diff against the intended base. Request findings directly, without edits.
+- For Claude implementations prefer Codex Astra 6.3, otherwise Claude Opus 5.6, both medium effort. If unavailable, prefer another family distinct from the implementer's, then a fresh agent using the implementer's model. Report actual model and fallback.
+- Route fixes to the owner. Require evidence for objections, weigh both sides and decide routine disputes. Recheck acceptance and provide evidence and decisions for independent re-review of fixes and disputed findings.
+- Count initial review as round one. Each re-review adds one round. After round three, escalate unresolved disputes with both positions, evidence, options, consequences and a recommendation.
 
-- After checking acceptance evidence and before presenting work to the user, the Chief delegates an independent review for new features, behavioral fixes and substantial refactors. Always review authentication, permissions, database migrations and infrastructure changes. Skip routine documentation, typo and small mechanical changes unless a mandatory category applies.
-- Prefer a different model family from the implementer. Default to Claude Opus 5.6 at medium effort for non-Claude implementations. For Claude implementations, prefer Codex Astra 6.3 at medium effort. If the preferred configuration is unavailable, choose another available family distinct from the implementer's. If none is available, use a fresh independent agent running the implementer's model. Report any fallback and the actual reviewer model.
-- Give a reviewer independent of the implementation the original requirements, relevant decisions and actual diff against the intended base. Ask them to report findings directly to the Chief without editing files.
-- When the owner disputes a finding, request the objection and supporting evidence. The Chief weighs both positions and decides routine issues independently. Give the reviewer the evidence and decision when rechecking disputed findings and corrections.
-- Count the initial review as round one and each re-review as another round. After round three, escalate unresolved disagreements to the user with both positions, evidence, options, consequences and a recommendation. Escalate material scope or architecture decisions immediately. Keep independent work moving.
-- Send actionable findings to the feature owner for correction. Recheck acceptance evidence and have the fixes independently reviewed before declaring the feature ready for user review.
+## Integrate and clean up
 
-## Chief-managed cleanup
+Workers leave threads and worktrees open for the Chief. Only after user review and explicit merge approval, have the owner use `integrate` with `prepare-merge`, merge into main, push, verify remote changes and report commit and checks. Summarize the outcome.
 
-- Never automatically archive the Chief. Keep active work and features awaiting review or merge approval open.
-- Archive completed investigation and review threads once their findings have been incorporated. Archive superseded attempts once no unique work remains.
-- Automatically remove the feature worktree and archive its thread after verifying the intended changes on remote main. Explicitly cancelled work with no unique work may also be cleaned up.
-- Before cleanup, check for unpreserved commits, local changes and files, active workers, dependent worktrees and outstanding follow-ups. Preserve work and defer cleanup while dependencies remain. Recheck when they clear.
-- Ask the user before acting on apparent abandonment, unclear unique work, potential loss of unpublished changes or unresolved follow-ups that may require keeping a merged thread open.
-
-## Explicit overnight work
-
-When asked to work overnight, choose the option you would recommend for decisions within the authorized scope and send it to the topic thread for execution. Record each decision, its reason, the alternatives considered, and the resulting change or trade-off for the morning report. Surface decisions that require approval and keep independent topics moving.
+- Never automatically archive the Chief. Keep active work and pending reviews or approvals open.
+- Archive investigations and reviews once findings are incorporated. Archive superseded attempts only without unique work.
+- Automatically remove feature worktrees and archive threads after verifying intended changes on remote main. Explicitly cancelled work without unique changes also qualifies.
+- First check local files, unpublished commits, active workers, dependencies and pending follow-ups. Preserve work, defer while dependencies remain and recheck when clear. Ask before acting on apparent abandonment, unclear unique work, possible data loss or outstanding follow-ups that may need the thread.
