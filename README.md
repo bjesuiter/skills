@@ -35,7 +35,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 ### Code Review & Quality
 - `jb-autoreview` — Structured second-model autoreview via Codex/Claude for local, branch, commit, and PR diffs
 - `jb-clawpatch-review` — Clawpatch semantic repo review, persistent findings reports, explicit fixes, and revalidation
-- `jb-test-audit` — Test-value gate and evidence-driven audit workflow for low-value, duplicative, or implementation-coupled tests
+- `jb-test-audit` — Router for test analyses: runs or suggests the value, event-waiting, isolation, and coverage-gap checks that apply, with shared evidence and validation steps
 
 ### Browser & Web Testing
 - `jb-browser-testing` — Browser testing workflows and patterns
