@@ -44,8 +44,8 @@ class HomeTestCase(unittest.TestCase):
         path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return path
 
-    def scan(self, have_zstd=True, known=frozenset()):
-        return audit_usage.scan(self.home, CUTOFF, have_zstd, known, workers=1)
+    def scan(self, can_unzip=True, known=frozenset()):
+        return audit_usage.scan(self.home, CUTOFF, can_unzip, known, workers=1)
 
 
 def codex_call(command, timestamp=RECENT):
@@ -174,7 +174,7 @@ class ScanTests(HomeTestCase):
         path.write_text('{"broken skills/\n')
         path.with_name("rollout-b.jsonl.zst").write_bytes(b"not zstd")
         (self.home / ".grok/sessions").mkdir(parents=True)
-        info = self.scan(have_zstd=False)[1]["codex"]
+        info = self.scan(can_unzip=False)[1]["codex"]
         self.assertEqual((info["undecodable_lines"], info["files_skipped_no_zstd"]), (1, 1))
         self.assertEqual(audit_usage.unread_sources(self.home), ["grok"])
 

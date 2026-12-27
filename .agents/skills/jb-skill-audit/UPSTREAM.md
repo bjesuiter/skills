@@ -7,7 +7,7 @@ Part of this skill is Warp's external `skill-doctor`, imported from [Warp common
 | File | Local changes |
 | --- | --- |
 | `references/conversation-quality.md` | Was `SKILL.md`. Frontmatter removed, title and `SKILL_ROOT` adapted, Python runs through `uv run`, `--messages-only`, `commits`, and `turn_settings` documented, code quality judged from git commits |
-| `scripts/collect_sessions.py` | Adds `--messages-only`, commit lists, model and effort per Codex turn, and turn counts for newer Codex rollouts |
+| `scripts/collect_sessions.py` | Adds `--messages-only`, commit lists, model and effort per Codex turn, turn counts for newer Codex rollouts, and compressed `.jsonl.zst` Codex rollouts |
 | `scripts/test_collect_sessions.py` | Tests for those additions |
 | `references/skill-improvements.md`, `references/supported-harnesses.md` | None |
 | `scorers/*` | None |
@@ -21,6 +21,6 @@ Apply upstream updates by hand: diff Warp's directory between the commit above a
 
 ## Local files
 
-`SKILL.md`, the other references, `scripts/skill_inventory.py`, `scripts/audit_usage.py`, `scripts/audit_duplicates.py`, and `scripts/test_audits.py` are JB's.
+`SKILL.md`, the other references, `scripts/session_files.py`, `scripts/skill_inventory.py`, `scripts/audit_usage.py`, `scripts/audit_duplicates.py`, and `scripts/test_audits.py` are JB's.
 
 The duplicate check and the two evidence levels for usage take ideas from `skill-cleaner` in [steipete/agent-scripts](https://github.com/steipete/agent-scripts) (MIT). No code was copied.

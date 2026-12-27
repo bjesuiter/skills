@@ -14,14 +14,12 @@ Evidence levels per session:
 import argparse
 import json
 import re
-import shutil
-import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from session_files import have_zstd, open_lines
 from skill_inventory import add_scope_arguments, discover, scope_roots
 
 # A single call naming more skills than this is an inventory, not a use.
@@ -134,25 +132,6 @@ def record_evidence(source, record, known=frozenset()):
     return found
 
 
-@contextmanager
-def open_lines(path):
-    """Yield the file's lines as bytes, decompressing .zst as a stream."""
-    if path.suffix != ".zst":
-        with path.open("rb") as stream:
-            yield stream
-        return
-    process = subprocess.Popen(["zstd", "-dcq", str(path)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    finished = False
-    try:
-        yield process.stdout
-        finished = True
-    finally:
-        process.stdout.close()
-        code = process.wait()
-    if finished and code:
-        raise OSError(f"zstd failed for {path}")
-
-
 def scan_file(source, path, cutoff, known=frozenset()):
     """Return ({skill: (level, last time)}, undecodable line count) for one session."""
     session = {}
@@ -197,7 +176,7 @@ def scan_or_none(job):
         return None
 
 
-def scan(home, cutoff, have_zstd, known=frozenset(), workers=4):
+def scan(home, cutoff, can_unzip, known=frozenset(), workers=4):
     usage = {}
     sources = {}
     for source in ("codex", "claude", "pi"):
@@ -213,7 +192,7 @@ def scan(home, cutoff, have_zstd, known=frozenset(), workers=4):
         for path, modified in times:
             if modified < cutoff:
                 continue
-            if path.suffix == ".zst" and not have_zstd:
+            if path.suffix == ".zst" and not can_unzip:
                 info["files_skipped_no_zstd"] += 1
                 continue
             jobs.append((source, path, cutoff, known))
@@ -305,7 +284,7 @@ def main():
     if not skills:
         sys.exit("error: no installed skills found in this scope")
     known = frozenset(alias for skill in skills for alias in skill["aliases"])
-    usage, sources = scan(args.home, cutoff, shutil.which("zstd") is not None, known)
+    usage, sources = scan(args.home, cutoff, have_zstd(), known)
     rows = summarize(skills, usage, cutoff)
     unread = unread_sources(args.home)
 
