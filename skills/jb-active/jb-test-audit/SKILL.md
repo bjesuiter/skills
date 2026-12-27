@@ -1,13 +1,11 @@
 ---
 name: jb-test-audit
-description: Audit tests, remove useless or tautological tests, improve test value, or review implementation-coupled tests; also gate newly authored or changed tests for independent behavioral value.
+description: Route test-suite work to the analyses that apply. Use to audit or improve tests, remove useless or tautological ones, diagnose flaky tests, fixed waits, or order dependence, find coverage gaps, or gate newly authored or changed tests.
 ---
 
 # JB Test Audit
 
-**Matt Pocock’s durable minimum rule: “Tautological tests considered harmful.”**
-
-Apply one value gate in every mode: each test must protect observable behavior, a credible regression, or an independently meaningful contract. Favor outside-in proof at the owner boundary. Optimize for confidence, not test count or deletion count.
+Route each request to the analyses that apply to this codebase. Every analysis shares the evidence, edit, validation, and report steps below.
 
 ## Choose a Mode
 
@@ -17,39 +15,30 @@ Apply one value gate in every mode: each test must protect observable behavior, 
 
 State the selected mode and bounded scope. Completion means the mode and ownership boundary are explicit.
 
+## Route to Analyses
+
+Scan the scoped tests, their helpers, and any reported failures for each signal:
+
+| Analysis | Applies when |
+| --- | --- |
+| [Value Gate](references/value-gate.md) | Tests are being written, changed, or removed, or look tautological, duplicative, or implementation-coupled |
+| [Observe Events Instead of Coarse Timers](references/observe-events-instead-of-coarse-timers.md) | Tests sleep, use fixed durations, fail intermittently, or exercise asynchronous work |
+| [Isolation Gate](references/isolation-gate.md) | Tests share mutable state, resources, or live services, fail intermittently, or change result with order, parallelism, or machine |
+| [Test Coverage Gaps](references/test-coverage-gaps.md) | JB asks what is untested, or risky behavior or failure paths in scope have no apparent test |
+
+Then decide per analysis:
+
+- **Run** it when the request names it, or when the request is general and its signal is present. In authoring mode, always run the Value Gate and add the others whose signal is present.
+- **Suggest** it when its signal is present but the request is about something else. Finish the requested work and leave the suggested analysis to JB.
+- **Skip** it when its signal is absent.
+
+Read the reference of each analysis you run. Completion means every analysis in the table is marked run, suggested, or skipped, with the signal that decided it.
+
 ## Inspect Before Judging
 
 Read repository instructions, the complete tests, their production owners, entry points, callers, callees, sibling implementations, overlapping tests, CI routing, and relevant test commands. Inspect dependency source or types when a claim depends on them. Use history when it can explain the contract or seam.
 
 Keep discovery read-only and report evidence before editing. Completion means each candidate is understood in its real call and coverage context.
-
-## Apply the Value Gate
-
-For each new, changed, or audited test, answer:
-
-1. What observable behavior or independently meaningful contract does it protect?
-2. What credible regression would make it fail for the intended reason?
-3. Why would stronger existing proof not catch that regression?
-4. Is this the strongest practical owner boundary, tested outside-in where feasible?
-5. Does it demand a production export, flag, wrapper, injection hook, or path with no non-test caller?
-
-In authoring mode, do not add the test until every answer supports its independent value. A bug regression must demonstrably fail against the pre-fix behavior for the intended reason and pass after the fix.
-
-Flag candidates that:
-
-- cannot meaningfully fail or contain no meaningful assertion;
-- self-compare, reassert copied input, or derive expected values from the implementation under test;
-- duplicate implementation logic in assertions;
-- verify mocks, call shapes, private helpers, source text, or fixture behavior instead of observable behavior;
-- fail under behavior-preserving refactors;
-- duplicate stronger proof at an owner boundary;
-- replay one shared contract at every layer or implementation without a distinct risk;
-- require test-only production seams or keep dead production paths alive; or
-- claim behavior their inputs and execution path cannot exercise.
-
-Do not reject a test merely because it is static, slow, or source-based. Retain independent public API, protocol, configuration, migration, persistence, security, platform, generated artifact, packaging, release, architecture, or observable ordering contracts when their failure signal is meaningful.
-
-Completion means every test passes the value gate or becomes an evidence-backed candidate.
 
 ## Record Candidate Evidence
 
@@ -69,7 +58,7 @@ Before recommending or making any deletion, record:
 
 ## Edit a Coherent Boundary
 
-After findings are reviewed or edits are authorized, apply the smallest coherent outcome:
+After findings are reviewed or edits are authorized, apply the smallest coherent outcome. For Value Gate findings:
 
 - rewrite implementation-coupled tests around observable owner behavior;
 - replace weaker duplicates only when the replacement supplies stronger independent proof;
@@ -91,9 +80,9 @@ Lead with findings, even when there are none. For each finding provide:
 1. severity and value impact;
 2. file/line reference and exact test;
 3. evidence and detectable failure;
-4. recommended retain/rewrite/replace/delete action; and
+4. recommended retain/rewrite/replace/delete/add action; and
 5. validation command.
 
-Use severity for test-value impact: **high** for false confidence or test-driven production distortion around important behavior, **medium** for fragile or duplicative maintenance with stronger proof, and **low** for localized redundancy.
+Use the severity scale in the analysis reference where it has one. Otherwise rate test-value impact: **high** for false confidence or test-driven production distortion around important behavior, **medium** for fragile or duplicative maintenance with stronger proof, and **low** for localized redundancy.
 
-After findings, report edits made, retained candidates and why, validation commands/results, remaining risks, and follow-up boundaries. Completion means the reader can evaluate every recommendation without reconstructing the audit.
+After findings, list the applicable analyses you did not run, each with its evidence and expected benefit, so JB can choose. Then report edits made, retained candidates and why, validation commands/results, remaining risks, and follow-up boundaries. Completion means the reader can evaluate every recommendation without reconstructing the audit.
