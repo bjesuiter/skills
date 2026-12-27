@@ -6,6 +6,7 @@
 !/.agents/skills/update-vendored
 !/.agents/skills/find-new-skills
 !/.agents/skills/skill-doctor
+!/.agents/skills/jb-skill-audit
 .pi/
 
 node_modules/
