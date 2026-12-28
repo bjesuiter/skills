@@ -1,6 +1,6 @@
 ---
 name: jb-skill-audit
-description: Route skill reviews to the analyses that apply. Use to audit installed or repo skills, find unused or duplicate skills, check a skill's writing, or grade skills from real conversations.
+description: Route skill reviews to the analyses that apply. Use to audit installed or repo skills, find unused or duplicate skills, measure what the skill list costs in context, check a skill's writing, or grade skills from real conversations.
 metadata:
   internal: true
 ---
@@ -19,6 +19,7 @@ Audit JB's global skills unless the request names a repository, directory, or sk
 | --- | --- | --- |
 | [Unused Skills](references/unused-skills.md) | Which skills does nobody use? | Many skills installed, or a skill looks obsolete |
 | [Duplicate Skills](references/duplicate-skills.md) | Which skills are copies or overlap? | Same name in several places, similar descriptions, or the wrong skill fires |
+| [Context Budget](references/context-budget.md) | What does the skill list cost, and which descriptions get cut? | Many skills, long descriptions, or a skill that should fire does not |
 | [Writing Quality](references/writing-quality.md) | Is a skill too long or unclear? | A named skill is long, vague, or repeats itself |
 | [Conversation Quality](references/conversation-quality.md) | Do the skills work in real conversations? | Skills load but the work still goes wrong |
 

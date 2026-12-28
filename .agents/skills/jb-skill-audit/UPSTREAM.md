@@ -21,6 +21,6 @@ Apply upstream updates by hand: diff Warp's directory between the commit above a
 
 ## Local files
 
-`SKILL.md`, the other references, `scripts/session_files.py`, `scripts/skill_inventory.py`, `scripts/audit_usage.py`, `scripts/audit_duplicates.py`, and `scripts/test_audits.py` are JB's.
+`SKILL.md`, the other references, `scripts/session_files.py`, `scripts/skill_inventory.py`, `scripts/audit_usage.py`, `scripts/audit_duplicates.py`, `scripts/audit_budget.py`, and `scripts/test_audits.py` are JB's.
 
-The duplicate check and the two evidence levels for usage take ideas from `skill-cleaner` in [steipete/agent-scripts](https://github.com/steipete/agent-scripts) (MIT). No code was copied.
+The duplicate check, the two evidence levels for usage, and reading Codex's list through `codex debug prompt-input` take ideas from `skill-cleaner` in [steipete/agent-scripts](https://github.com/steipete/agent-scripts) (MIT). No code was copied.

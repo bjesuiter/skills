@@ -1,6 +1,6 @@
 # Human best practices
 
-Recommendations for how JB runs agents. These are not agent instructions. Each entry comes from observed sessions, usually a skill-doctor run, and names its evidence.
+Recommendations for how JB runs agents. These are not agent instructions. Each entry comes from observed sessions, usually a conversation-quality run of `jb-skill-audit` (formerly skill-doctor), and names its evidence.
 
 ## Model settings
 

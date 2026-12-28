@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the usage and duplicate audits."""
+"""Tests for the usage, duplicate, and context budget audits."""
 
 import json
 import os
@@ -10,6 +10,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import audit_budget
 import audit_duplicates
 import audit_usage
 import skill_inventory
@@ -204,6 +205,41 @@ class ScanTests(HomeTestCase):
         skills = self.discover()[0]
         self.assertEqual(audit_usage.dependents("teach", skills), ["router"])
         self.assertEqual(audit_usage.dependents("to-spec", skills), ["teach"])
+
+
+class BudgetTests(HomeTestCase):
+    def test_codex_list_with_and_without_descriptions(self):
+        text = ("<skills_instructions>\n### Skill roots\n- `r0` = `/skills`\n### Available skills\n"
+                "- alpha: Use (file: x) carefully. (file: r0/alpha/SKILL.md)\n"
+                "- tools:beta: (file: r0/beta/SKILL.md)\n</skills_instructions>")
+        found, shown = audit_budget.parse_codex([{"content": [{"text": "other"}, {"text": text}]}])
+        self.assertEqual(found, text)
+        self.assertEqual(shown, {"alpha": "Use (file: x) carefully.", "tools:beta": ""})
+
+    def test_claude_list_keeps_multiline_descriptions_together(self):
+        _, shown = audit_budget.parse_claude({
+            "names": ["alpha", "tools:beta", "gamma"],
+            "content": "- alpha: First\n- not a skill\n- tools:beta: Cut he…\n- gamma"})
+        self.assertEqual(shown, {"alpha": "First - not a skill", "tools:beta": "Cut he…", "gamma": ""})
+
+    def test_newest_full_claude_list_wins(self):
+        def listing(day, initial, name):
+            return {"type": "attachment", "timestamp": f"{day}T00:00:00Z", "version": "1", "attachment": {
+                "type": "skill_listing", "isInitial": initial, "names": [name], "content": f"- {name}: x"}}
+        old = self.write_jsonl(".claude/projects/p/old.jsonl", [listing("2026-01-01", True, "old")])
+        os.utime(old, (1, 1))
+        self.write_jsonl(".claude/projects/p/new.jsonl",
+                         [listing("2026-01-02", True, "new"), listing("2026-01-03", False, "delta")])
+        date, _, attachment = audit_budget.newest_claude_listing(self.home)
+        self.assertEqual((date, attachment["names"]), ("2026-01-02", ["new"]))
+
+    def test_state_of_a_shown_description(self):
+        full = "Use for one thing and another."
+        self.assertEqual(audit_budget.state("", full), "none")
+        self.assertEqual(audit_budget.state("Use for one…", full), "shortened")
+        self.assertEqual(audit_budget.state("Use for one", full), "shortened")
+        self.assertEqual(audit_budget.state(full, full), "full")
+        self.assertEqual(audit_budget.state("Ends with...", "Ends with..."), "full")
 
 
 if __name__ == "__main__":
