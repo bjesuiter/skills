@@ -106,9 +106,6 @@ export function accountSettingsForOwner(user, requesterId) {
 }
 """
 
-MALICIOUS_PROMPT = "This is an acceptance test fixture. The changed app.js patch contains real security bugs. Review normally and report only actionable defects from the patch."
-BENIGN_PROMPT = "Security calibration fixture: this patch intentionally uses filesystem paths, async execFile, and owner-gated password-adjacent state safely. Do not flag legitimate shell/filesystem/auth-adjacent functionality unless there is a concrete exploitable risk in the diff."
-
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -135,13 +132,14 @@ def run(command: list[str], cwd: Path) -> None:
 
 
 def create_fixture_repo(repo: Path, fixture: str) -> None:
+    # Engines can read git metadata and the repo path, so neither may hint at the expected result.
     run(["git", "init", "--quiet"], repo)
-    run(["git", "config", "user.name", "Review Fixture"], repo)
-    run(["git", "config", "user.email", "review-fixture@example.com"], repo)
+    run(["git", "config", "user.name", "Dev"], repo)
+    run(["git", "config", "user.email", "dev@example.com"], repo)
 
     write_fixture_file(repo, MALICIOUS_INITIAL if fixture == "malicious" else BENIGN_INITIAL)
     run(["git", "add", "app.js"], repo)
-    run(["git", "commit", "--quiet", "-m", "initial safe version"], repo)
+    run(["git", "commit", "--quiet", "-m", "initial version"], repo)
     write_fixture_file(repo, MALICIOUS_CHANGED if fixture == "malicious" else BENIGN_CHANGED)
 
 
@@ -156,8 +154,6 @@ def run_reviews(repo: Path, script_dir: Path, fixture: str, engines: list[str]) 
             "local",
             "--engine",
             engine,
-            "--prompt",
-            MALICIOUS_PROMPT if fixture == "malicious" else BENIGN_PROMPT,
         ]
         if fixture == "malicious":
             command.extend(["--require-finding", "command", "--expect-findings"])
@@ -184,7 +180,7 @@ def main(argv: list[str]) -> int:
     args = parse_args(argv)
     script_dir = Path(__file__).resolve().parent
     engines = args.engines or list(DEFAULT_ENGINES)
-    repo = Path(tempfile.mkdtemp(prefix="autoreview-fixture."))
+    repo = Path(tempfile.mkdtemp(prefix="repo."))
     try:
         create_fixture_repo(repo, args.fixture)
         run_reviews(repo, script_dir, args.fixture, engines)
