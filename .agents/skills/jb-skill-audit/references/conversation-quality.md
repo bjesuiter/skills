@@ -1,10 +1,4 @@
----
-name: "skill-doctor"
-description: "Grades agent skills by scoring agent conversations for efficiency, code quality, procedure compliance, and verbosity, then drafts concrete skill edits and a shareable report. Use when the user wants their agent setup graded from real conversation history, or asks which of their installed skills are actually working."
-metadata:
-  internal: true
----
-# skill-doctor
+# Conversation Quality
 
 Grade the user's agent setup by scoring recent local agent conversations, then propose concrete skill edits and render one shareable report page.
 
@@ -12,7 +6,7 @@ The report can cover conversations in the current repository, conversations in s
 
 Everything runs locally. Never upload transcripts, session files, or any excerpt of them anywhere. The only shareable artifact is the report the user chooses to post.
 
-Let `SKILL_ROOT` be the directory containing this SKILL.md.
+Let `SKILL_ROOT` be the `jb-skill-audit` directory, the parent of this `references/` directory.
 
 ## Step 0: Start the run
 

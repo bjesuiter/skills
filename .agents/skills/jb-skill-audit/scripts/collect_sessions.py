@@ -24,6 +24,7 @@ from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import unquote
+from session_files import have_zstd, open_lines
 from warp_decoder import ProtobufDecodeError, decode_task
 
 MAX_WARP_CONVERSATION_BYTES = 32 * 1024 * 1024
@@ -198,17 +199,26 @@ def discover_skills(repos, codex_home: Path, extra_dirs, include_global: bool,
 
 def find_codex_session_files(codex_home: Path, cutoff: datetime):
     files = []
+    skipped = 0
+    can_unzip = have_zstd()
     for sub in ("sessions", "archived_sessions"):
         root = codex_home / sub
         if not root.is_dir():
             continue
-        for f in root.rglob("rollout-*.jsonl"):
+        # Codex compresses older rollouts to .jsonl.zst.
+        for f in [*root.rglob("rollout-*.jsonl"), *root.rglob("rollout-*.jsonl.zst")]:
             try:
                 mtime = datetime.fromtimestamp(f.stat().st_mtime, tz=timezone.utc)
             except OSError:
                 continue
-            if mtime >= cutoff:
-                files.append((mtime, f))
+            if mtime < cutoff:
+                continue
+            if f.suffix == ".zst" and not can_unzip:
+                skipped += 1
+                continue
+            files.append((mtime, f))
+    if skipped:
+        print(f"warning: zstd not found; skipped {skipped} compressed Codex sessions", file=sys.stderr)
     files.sort(key=lambda t: t[0], reverse=True)
     return files
 
@@ -259,15 +269,18 @@ def extract_text(content) -> str:
 
 def iter_jsonl_records(path: Path):
     """Yield every valid JSON object without loading the whole file."""
-    stream = path.open("r", encoding="utf-8", errors="replace")
+    path.open("rb").close()  # callers expect an unreadable file to fail here
 
     def records():
-        with stream:
-            for line in stream:
-                try:
-                    yield json.loads(line)
-                except (json.JSONDecodeError, ValueError):
-                    continue
+        try:
+            with open_lines(path) as stream:
+                for line in stream:
+                    try:
+                        yield json.loads(line.decode("utf-8", errors="replace"))
+                    except ValueError:
+                        continue
+        except OSError as error:
+            print(f"warning: session only partly read: {error}", file=sys.stderr)
 
     return records()
 

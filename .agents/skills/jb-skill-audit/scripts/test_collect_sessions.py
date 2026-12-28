@@ -3,12 +3,16 @@
 
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 from collect_sessions import (
+    find_codex_session_files,
     detect_skills_from_entries,
     find_git_commits,
     discover_hermes_databases,
@@ -1037,6 +1041,37 @@ class HermesCollectorTests(unittest.TestCase):
                     os.environ["HERMES_HOME"] = old_hermes_home
 
             self.assertEqual(resolved, dot_hermes.resolve())
+
+
+class CompressedCodexTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name)
+        self.session = self.home / "sessions" / "rollout-a.jsonl"
+        self.session.parent.mkdir()
+        self.cutoff = datetime.now(timezone.utc) - timedelta(days=1)
+
+    @unittest.skipUnless(shutil.which("zstd"), "zstd not installed")
+    def test_compressed_rollout_parses_like_the_plain_file(self):
+        self.session.write_text("".join(json.dumps(record) + "\n" for record in (
+            {"type": "session_meta", "payload": {"id": "s1", "cwd": "/x"}},
+            {"type": "event_msg", "payload": {"type": "user_message"}},
+            {"type": "response_item", "payload": {
+                "type": "message", "role": "user", "content": [{"text": "Grüße"}]}},
+        )))
+        plain = parse_codex_session(self.session, [], False)
+        subprocess.run(["zstd", "-q", "--rm", str(self.session)], check=True)
+        files = find_codex_session_files(self.home, self.cutoff)
+        self.assertEqual([path.name for _, path in files], ["rollout-a.jsonl.zst"])
+        self.assertEqual(parse_codex_session(files[0][1], [], False), plain)
+
+    def test_missing_zstd_skips_with_a_warning(self):
+        self.session.with_suffix(".jsonl.zst").write_bytes(b"")
+        with mock.patch("collect_sessions.have_zstd", return_value=False), \
+                mock.patch("sys.stderr") as stderr:
+            self.assertEqual(find_codex_session_files(self.home, self.cutoff), [])
+        self.assertIn("skipped 1 compressed", "".join(call.args[0] for call in stderr.write.call_args_list))
 
 
 if __name__ == "__main__":
