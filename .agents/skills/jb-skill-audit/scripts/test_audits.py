@@ -133,12 +133,20 @@ class CallEvidenceTests(unittest.TestCase):
         for command in (f"sed -n '1,5p;9p' {path}", f"cd /x\ncat {path}", f"wc -l {path} && head -50 {path}",
                         "for s in tdd\ndo\n  cat ~/.agents/skills/$s/SKILL.md\ndone"):
             self.assertEqual(self.levels(command), {"tdd": "loaded"}, command)
+        for command in (f'bash -lc "cat {path}"', f"echo start; cat {path}", f'echo "start" && cat {path}',
+                        f'text="$(cat {path})"'):
+            self.assertEqual(self.levels(command), {"tdd": "loaded"}, command)
+        script = f'const r = await tools.exec_command({{cmd:"cat {path}"}})'
+        self.assertEqual(audit_usage.evidence_from_call("exec", script), {"tdd": "loaded"})
+        listed = audit_usage.evidence_from_call("shell", {"command": ["bash", "-lc", f"cat {path}"]})
+        self.assertEqual(listed, {"tdd": "loaded"})
         read = audit_usage.evidence_from_call("Read", {"file_path": "/x/.claude/skills/tdd/SKILL.md"})
         self.assertEqual(read, {"tdd": "loaded"})
 
     def test_naming_the_file_without_reading_it_is_only_touched(self):
         path = "~/.agents/skills/tdd/SKILL.md"
-        for command in (f"ls -l {path}", f"echo cat {path}", f"test -f {path} && cat other.md", f"git diff -- {path} | cat",
+        for command in (f"ls -l {path}", f"echo cat {path}", f'echo "cat {path}"', f"echo 'cat {path}'",
+                        f'printf "run; cat {path}"', f'rg "cat {path}" docs', f'git commit -m "cat {path}"', f"test -f {path} && cat other.md", f"git diff -- {path} | cat",
                         f"sed -i '' 's/a/b/' {path}", f"cat > {path} <<EOF"):
             self.assertEqual(self.levels(command), {"tdd": "touched"}, command)
 
