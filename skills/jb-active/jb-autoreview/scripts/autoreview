@@ -7,13 +7,15 @@ import copy
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import tempfile
 import textwrap
 import threading
 import time
-from pathlib import Path
+import unicodedata
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 
@@ -86,6 +88,7 @@ def run(args: list[str], cwd: Path, *, input_text: str | None = None, check: boo
         cwd=cwd,
         input=input_text,
         text=True,
+        errors="replace",
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -214,7 +217,28 @@ def run_with_stream(
 
 
 def git(repo: Path, *args: str, check: bool = True) -> str:
-    return run([resolve_command("git", repo), *args], repo, check=check).stdout
+    return run([resolve_command("git", repo), "-c", "core.quotePath=false", *args], repo, check=check).stdout
+
+
+def git_paths(repo: Path, *args: str) -> list[str]:
+    """Run a git command that lists paths with -z. Read bytes, since text mode rewrites carriage returns."""
+    cmd = [resolve_command("git", repo), *args]
+    result = subprocess.run(cmd, cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode != 0:
+        raise SystemExit(f"command failed ({result.returncode}): {' '.join(cmd)}\n{os.fsdecode(result.stderr)}")
+    return [os.fsdecode(name) for name in result.stdout.split(b"\0") if name]
+
+
+def git_quoted(path: str) -> str:
+    """Spell a path as git shows it with core.quotePath=false: control characters, quotes and backslashes stay escaped."""
+    names = {"\a": "a", "\b": "b", "\t": "t", "\n": "n", "\v": "v", "\f": "f", "\r": "r", '"': '"', "\\": "\\"}
+    escaped = re.sub(r'[\x00-\x1f\x7f"\\]', lambda m: "\\" + names.get(m[0], f"{ord(m[0]):03o}"), path)
+    return path if escaped == path else f'"{escaped}"'
+
+
+def printable(path: str) -> str:
+    """Replace bytes that are not valid UTF-8, as the bundle text does."""
+    return os.fsencode(path).decode("utf-8", errors="replace")
 
 
 def repo_root() -> Path:
@@ -368,12 +392,12 @@ def local_bundle(repo: Path) -> str:
         git(repo, "diff", "--stat"),
         bounded(git(repo, "diff", "--patch", "--find-renames")),
     ]
-    untracked = [line for line in git(repo, "ls-files", "--others", "--exclude-standard").splitlines() if line]
+    untracked = git_paths(repo, "ls-files", "-z", "--others", "--exclude-standard")
     if untracked:
         parts.append("# Untracked Files")
         for rel in untracked:
             path = repo / rel
-            parts.append(f"## {rel}\n{read_text(path)}")
+            parts.append(f"## {printable(git_quoted(rel))}\n{read_text(path)}")
     return "\n\n".join(parts)
 
 
@@ -401,24 +425,36 @@ def commit_bundle(repo: Path, commit_ref: str) -> str:
 
 
 def review_paths(repo: Path, target: str, target_ref: str | None, commit_ref: str) -> set[str]:
-    names: set[str] = set()
     if target == "local":
         sources = [
-            git(repo, "diff", "--name-only", "--cached"),
-            git(repo, "diff", "--name-only"),
-            git(repo, "ls-files", "--others", "--exclude-standard"),
+            git_paths(repo, "diff", "-z", "--name-only", "--cached"),
+            git_paths(repo, "diff", "-z", "--name-only"),
+            git_paths(repo, "ls-files", "-z", "--others", "--exclude-standard"),
         ]
     elif target == "branch":
         assert target_ref
-        sources = [git(repo, "diff", "--name-only", f"{target_ref}...HEAD")]
+        sources = [git_paths(repo, "diff", "-z", "--name-only", f"{target_ref}...HEAD")]
     else:
-        sources = [git(repo, "show", "--name-only", "--format=", commit_ref)]
-    for source in sources:
-        for line in source.splitlines():
-            path = line.strip()
-            if path:
-                names.add(path)
-    return names
+        # Lists the same paths as `git show`, which would glue an annotated tag's message to the first one.
+        log = ["log", "--no-walk", "--cc", "--no-show-signature", "-z", "--name-only", "--format="]
+        sources = [git_paths(repo, *log, commit_ref)]
+    return {path for source in sources for path in source}
+
+
+def match_changed_path(reported: str, changed_paths: set[str]) -> str | None:
+    """Return the repo's own spelling of a path an engine reported, or None if it is out of scope."""
+    stripped = reported.strip()
+    for candidate in (reported, stripped, str(PurePosixPath(reported)), str(PurePosixPath(stripped))):
+        if candidate in changed_paths:
+            return candidate
+    # Engines may switch between NFC and NFD, trim outer spaces, or copy git's quoted spelling. Accept only a unique match.
+    wanted = unicodedata.normalize("NFC", str(PurePosixPath(stripped)))
+    matches = [
+        path
+        for path in changed_paths
+        if wanted in {unicodedata.normalize("NFC", spelling) for spelling in map(printable, (path, path.strip(), git_quoted(path)))}
+    ]
+    return printable(matches[0]) if len(matches) == 1 else None
 
 
 def load_extra_prompt(args: argparse.Namespace) -> str:
@@ -898,9 +934,11 @@ def validate_report(report: dict[str, Any], repo: Path, changed_paths: set[str],
             raise SystemExit(f"finding {index} has invalid location: {location}")
         if Path(rel).is_absolute() or ".." in Path(rel).parts:
             raise SystemExit(f"finding {index} uses invalid file path: {rel}")
-        if rel not in changed_paths:
+        changed_path = match_changed_path(str(location["file_path"]), changed_paths)
+        if changed_path is None:
             ignored_findings.append((index, finding, rel, line))
             continue
+        location["file_path"] = changed_path
         kept_findings.append(finding)
         finding_text += "\n" + json.dumps(finding, sort_keys=True)
     if ignored_findings:
