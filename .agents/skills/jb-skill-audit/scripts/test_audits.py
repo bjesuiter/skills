@@ -138,7 +138,7 @@ class CallEvidenceTests(unittest.TestCase):
 
     def test_naming_the_file_without_reading_it_is_only_touched(self):
         path = "~/.agents/skills/tdd/SKILL.md"
-        for command in (f"ls -l {path}", f"test -f {path} && cat other.md", f"git diff -- {path} | cat",
+        for command in (f"ls -l {path}", f"echo cat {path}", f"test -f {path} && cat other.md", f"git diff -- {path} | cat",
                         f"sed -i '' 's/a/b/' {path}", f"cat > {path} <<EOF"):
             self.assertEqual(self.levels(command), {"tdd": "touched"}, command)
 
@@ -270,11 +270,19 @@ class BudgetTests(HomeTestCase):
             return {"type": "attachment", "timestamp": f"{day}T00:00:00Z", "version": "1", "attachment": {
                 "type": "skill_listing", "isInitial": initial, "names": [name], "content": f"- {name}: x"}}
         old = self.write_jsonl(".claude/projects/p/old.jsonl", [listing("2026-01-01", True, "old")])
-        os.utime(old, (1, 1))
+        resumed = NOW.timestamp() + 60
+        os.utime(old, (resumed, resumed))
         self.write_jsonl(".claude/projects/p/new.jsonl",
                          [listing("2026-01-02", True, "new"), listing("2026-01-03", False, "delta")])
         date, _, attachment = audit_budget.newest_claude_listing(self.home)
         self.assertEqual((date, attachment["names"]), ("2026-01-02", ["new"]))
+
+    def test_ranking_uses_the_longest_copy(self):
+        self.skill(".claude/skills", "copied", "x" * 400)
+        self.skill(".pi/agent/skills", "copied", "x" * 20)
+        self.skill(".agents/skills", "middle", "x" * 200)
+        self.assertEqual(list(audit_budget.rank_descriptions(self.discover()[0]).items()),
+                         [("copied", 100), ("middle", 50)])
 
     def test_state_of_a_shown_description(self):
         full = "Use for one thing and another."

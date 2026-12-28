@@ -36,7 +36,10 @@ INJECTED = (
 LOOP_VALUES = re.compile(r"\bfor \w+ in ([^;]+?)(?:;|\sdo\b)")
 QUOTED = re.compile(r"[\"'`]([\w.-]+)[\"'`]")
 # Shell commands and file APIs that show a file's content. `sed -i` edits instead.
-READER = re.compile(r"\b(?:cat|head|tail|less|more|bat|nl|awk|sed(?!\s+-i)|read_file|readFile|read_text)\b")
+READER = re.compile(
+    r"(?:^|[\"'`({]|\b(?:do|then|else|xargs|sudo|command)\s)\s*(?:\w+=\S*\s+)*(?:/\S*/)?"
+    r"(?:cat|head|tail|less|more|bat|nl|awk|sed(?!\s+-i))\s"
+    r"|\b(?:read_file|readFile\w*|read_text)\b")
 READ_TOOL = re.compile(r"read|view", re.IGNORECASE)
 COMMAND_END = re.compile(r"[;|&\n]+")
 REDIRECT = re.compile(r">\s*[\"']?$")

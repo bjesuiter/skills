@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 from skill_inventory import add_scope_arguments, discover, scope_roots
@@ -80,10 +81,15 @@ def codex_listing(cwd, *flags):
 
 
 def newest_claude_listing(home):
-    """Return (date, version, attachment) from the newest session that saved a full list."""
+    """Return (date, version, attachment) of the most recently saved full list."""
+    newest = None
     paths = sorted((home / ".claude/projects").glob("*/*.jsonl"), key=os.path.getmtime, reverse=True)
     for path in paths:
-        newest = None
+        # A resumed session has a new file date but an old list, so compare the lists' own times.
+        # A file last changed before the best list cannot hold a newer one.
+        modified = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+        if newest and modified < newest[0][:19]:
+            break
         with path.open(encoding="utf-8", errors="replace") as lines:
             for line in lines:
                 if '"skill_listing"' not in line:
@@ -95,10 +101,10 @@ def newest_claude_listing(home):
                 attachment = record.get("attachment")
                 if (isinstance(attachment, dict) and attachment.get("type") == "skill_listing"
                         and attachment.get("isInitial")):
-                    newest = (record.get("timestamp", "")[:10], record.get("version", "?"), attachment)
-        if newest:
-            return newest
-    return None
+                    found = (record.get("timestamp", ""), record.get("version", "?"), attachment)
+                    if newest is None or found[0] > newest[0]:
+                        newest = found
+    return (newest[0][:10], *newest[1:]) if newest else None
 
 
 def state(shown, full):
@@ -113,6 +119,15 @@ def summarize(source, text, shown, full, estimated=False):
     states = {name: state(description, full.get(name, "")) for name, description in shown.items()}
     return {"source": source, "tokens": tokens(text), "skills": len(shown), "states": states,
             "estimated": estimated}
+
+
+def rank_descriptions(skills):
+    """Return {name: tokens} for model-invoked skills, longest first, longest copy per name."""
+    costs = {}
+    for skill in skills:
+        if not skill["manual_only"]:
+            costs[skill["name"]] = max(costs.get(skill["name"], 0), tokens(flat(skill["description"])))
+    return dict(sorted(costs.items(), key=lambda item: (-item[1], item[0])))
 
 
 def main():
@@ -167,16 +182,12 @@ def main():
         print(f"{listing['source']}{note}: {listing['tokens']} tokens, {listing['skills']} skills; "
               "descriptions {} full, {} shortened, {} missing".format(*counts))
 
-    ranked = sorted((skill for skill in skills if not skill["manual_only"]),
-                    key=lambda skill: (-tokens(flat(skill["description"])), skill["name"]))
-    unique = list({skill["name"]: skill for skill in ranked}.values())
-    total = sum(tokens(flat(skill["description"])) for skill in unique)
-    print(f"\n## longest descriptions (all {len(unique)} model-invoked skills: {total} tokens)")
-    for skill in unique[:args.top]:
-        print(f"{tokens(flat(skill['description']))}\t{skill['name']}")
+    ranked = rank_descriptions(skills)
+    print(f"\n## longest descriptions (all {len(ranked)} model-invoked skills: {sum(ranked.values())} tokens)")
+    for name, cost in list(ranked.items())[:args.top]:
+        print(f"{cost}\t{name}")
     if args.json:
-        args.json.write_text(json.dumps({"problems": problems, "listings": listings, "descriptions": {
-            skill["name"]: tokens(flat(skill["description"])) for skill in unique}}, indent=2) + "\n")
+        args.json.write_text(json.dumps({"problems": problems, "listings": listings, "descriptions": ranked}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
