@@ -21,6 +21,13 @@ STOP_WORDS = set(
 )
 
 
+def positive(value):
+    number = float(value)
+    if not number > 0:
+        raise argparse.ArgumentTypeError("must be greater than 0")
+    return number
+
+
 def words(text):
     return set(re.findall(r"[a-z0-9]{2,}", text.lower())) - STOP_WORDS
 
@@ -74,8 +81,8 @@ def similar_pairs(skills, min_description, min_body):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--min-description", type=float, default=0.25, help="description overlap to report")
-    parser.add_argument("--min-body", type=float, default=0.3, help="body overlap to report")
+    parser.add_argument("--min-description", type=positive, default=0.25, help="description overlap to report")
+    parser.add_argument("--min-body", type=positive, default=0.3, help="body overlap to report")
     parser.add_argument("--json", type=Path, help="also write the full result to this file")
     add_scope_arguments(parser)
     args = parser.parse_args()

@@ -66,15 +66,25 @@ def read_frontmatter(text):
     return fields, text[match.end():]
 
 
+def tree_files(directory, parents=()):
+    """Yield every file below a directory, following links but not link cycles."""
+    parents += (directory.resolve(),)
+    for path in sorted(directory.iterdir()):
+        if path.name in IGNORED_PARTS:
+            continue
+        if path.is_dir():
+            if path.resolve() not in parents:
+                yield from tree_files(path, parents)
+        else:
+            yield path
+
+
 def tree_hash(directory):
     """Hash every file's relative path and content, so equal hashes mean equal skills."""
     digest = hashlib.sha256()
-    for path in sorted(directory.rglob("*")):
-        relative = path.relative_to(directory)
-        if IGNORED_PARTS & set(relative.parts) or not path.is_file():
-            continue
-        content = hashlib.sha256(path.read_bytes()).hexdigest()
-        digest.update(f"{relative.as_posix()}\0{content}\n".encode())
+    for path in tree_files(directory):
+        content = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "unreadable"
+        digest.update(f"{path.relative_to(directory).as_posix()}\0{content}\n".encode())
     return digest.hexdigest()
 
 

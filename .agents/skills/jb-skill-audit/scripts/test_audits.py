@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the usage, duplicate, and context budget audits."""
 
+import argparse
 import json
 import os
 import shutil
@@ -45,8 +46,8 @@ class HomeTestCase(unittest.TestCase):
         path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return path
 
-    def scan(self, can_unzip=True, known=frozenset()):
-        return audit_usage.scan(self.home, CUTOFF, can_unzip, known, workers=1)
+    def scan(self, can_unzip=True, aliases=None):
+        return audit_usage.scan(self.home, CUTOFF, can_unzip, aliases or {}, workers=1)
 
 
 def codex_call(command, timestamp=RECENT):
@@ -91,6 +92,20 @@ class DuplicateTests(HomeTestCase):
         self.assertEqual(groups["drift"]["collides_in"], [])
         self.assertEqual(groups["helper"]["state"], "same SKILL.md, other files differ")
 
+    def test_linked_helper_directories_are_compared(self):
+        for root, content in ((".claude/skills", "1"), (".pi/agent/skills", "2")):
+            helpers = self.home / f"helpers-{content}"
+            helpers.mkdir()
+            (helpers / "run.sh").write_text(content)
+            (helpers / "loop").symlink_to(helpers)
+            (self.skill(root, "linked") / "scripts").symlink_to(helpers)
+        group, = audit_duplicates.same_name_groups(self.discover()[0])
+        self.assertEqual(group["state"], "same SKILL.md, other files differ")
+
+    def test_thresholds_must_be_positive(self):
+        with self.assertRaises(argparse.ArgumentTypeError):
+            audit_duplicates.positive("0")
+
     def test_similar_skills_are_paired_and_unrelated_ones_are_not(self):
         self.skill(".agents/skills", "one", "Review pull requests before merging", "alpha")
         self.skill(".agents/skills", "two", "Review pull requests before landing", "beta")
@@ -112,6 +127,20 @@ class CallEvidenceTests(unittest.TestCase):
         self.assertEqual(
             self.levels("for s in tdd pr; do cat ~/.agents/skills/$s/SKILL.md; done"),
             {"tdd": "loaded", "pr": "loaded"})
+
+    def test_reads_survive_separators_and_line_breaks(self):
+        path = "~/.agents/skills/tdd/SKILL.md"
+        for command in (f"sed -n '1,5p;9p' {path}", f"cd /x\ncat {path}", f"wc -l {path} && head -50 {path}",
+                        "for s in tdd\ndo\n  cat ~/.agents/skills/$s/SKILL.md\ndone"):
+            self.assertEqual(self.levels(command), {"tdd": "loaded"}, command)
+        read = audit_usage.evidence_from_call("Read", {"file_path": "/x/.claude/skills/tdd/SKILL.md"})
+        self.assertEqual(read, {"tdd": "loaded"})
+
+    def test_naming_the_file_without_reading_it_is_only_touched(self):
+        path = "~/.agents/skills/tdd/SKILL.md"
+        for command in (f"ls -l {path}", f"test -f {path} && cat other.md", f"git diff -- {path} | cat",
+                        f"sed -i '' 's/a/b/' {path}", f"cat > {path} <<EOF"):
+            self.assertEqual(self.levels(command), {"tdd": "touched"}, command)
 
     def test_maintenance_is_only_touched(self):
         self.assertEqual(self.levels("cat skills/jb-active/tdd/SKILL.md"), {"tdd": "touched"})
@@ -193,10 +222,24 @@ class ScanTests(HomeTestCase):
             self.skill(".agents/skills", name)
         self.write_jsonl(".codex/sessions/rollout-a.jsonl", [
             codex_call("cat ~/.agents/skills/active/SKILL.md"), codex_call("ls skills/edited/")])
-        usage, _ = self.scan(known=frozenset({"idle", "edited", "active"}))
-        rows = audit_usage.summarize(self.discover()[0], usage, CUTOFF)
+        skills = self.discover()[0]
+        usage, _ = self.scan(aliases=audit_usage.alias_map(skills))
+        rows = audit_usage.summarize(skills, usage, CUTOFF)
         self.assertEqual({row["name"]: row["status"] for row in rows},
                          {"idle": "no-evidence", "edited": "touched-only", "active": "used"})
+
+    def test_a_session_counts_once_across_aliases(self):
+        real = self.skill(".agents/skills", "alpha")
+        links = self.home / ".claude/skills"
+        links.mkdir(parents=True)
+        (links / "other").symlink_to(real)
+        self.write_jsonl(".codex/sessions/rollout-a.jsonl", [
+            codex_call("cat ~/.agents/skills/alpha/SKILL.md"), codex_call("cat ~/.claude/skills/other/SKILL.md"),
+            codex_call("ls ~/.claude/skills/other/")])
+        skills = self.discover()[0]
+        usage, _ = self.scan(aliases=audit_usage.alias_map(skills))
+        row, = audit_usage.summarize(skills, usage, CUTOFF)
+        self.assertEqual((row["loaded_sessions"], row["touched_sessions"]), (1, 0))
 
     def test_dependents_ignore_ordinary_words(self):
         self.skill(".agents/skills", "teach", body="Uses to-spec")

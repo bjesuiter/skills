@@ -7,8 +7,8 @@ and dates only, never conversation text. Read-only; nothing is uploaded.
 
 Evidence levels per session:
   loaded   the skill was invoked, injected, or its installed SKILL.md was read
-  touched  only its files were referenced: edited, compared, listed in bulk,
-           or read from a source checkout
+  touched  only its files were referenced: listed, edited, compared, named in
+           bulk, or read from a source checkout
 """
 
 import argparse
@@ -33,8 +33,13 @@ INJECTED = (
     re.compile(r"\s*<skill name=\"([^\"]+)\""),  # Pi
     re.compile(r"\s*Base directory for this skill: \S*?([^/\s]+)/?(?:\s|$)"),  # Claude Code
 )
-LOOP_VALUES = re.compile(r"\bfor \w+ in ([^;]+?)(?:;| do\b)")
+LOOP_VALUES = re.compile(r"\bfor \w+ in ([^;]+?)(?:;|\sdo\b)")
 QUOTED = re.compile(r"[\"'`]([\w.-]+)[\"'`]")
+# Shell commands and file APIs that show a file's content. `sed -i` edits instead.
+READER = re.compile(r"\b(?:cat|head|tail|less|more|bat|nl|awk|sed(?!\s+-i)|read_file|readFile|read_text)\b")
+READ_TOOL = re.compile(r"read|view", re.IGNORECASE)
+COMMAND_END = re.compile(r"[;|&\n]+")
+REDIRECT = re.compile(r">\s*[\"']?$")
 EDIT_TOOLS = {"edit", "multiedit", "write", "apply_patch"}
 
 
@@ -68,6 +73,19 @@ def expand_name(name, text, known):
     return (values | set(QUOTED.findall(text))) & known
 
 
+def names_read(tool, text, known):
+    """Return the installed skills whose SKILL.md this call shows to the model."""
+    names = set()
+    # Empty quoted scripts such as '1,5p;9p' so their separators do not split the command.
+    for command in COMMAND_END.split(re.sub(r"'[^'/\n]*'", "''", text)):
+        for match in SKILL_FILE.finditer(command):
+            before = command[:match.start()]
+            if INSTALLED_ROOT.search(match.group(1)) and not REDIRECT.search(before) and (
+                    READ_TOOL.search(tool) or READER.search(before)):
+                names |= expand_name(match.group(2), text, known)
+    return names
+
+
 def evidence_from_call(tool, arguments, known=frozenset()):
     """Classify the skills one tool call refers to."""
     if tool == "Skill" and isinstance(arguments, dict) and arguments.get("skill"):
@@ -76,18 +94,21 @@ def evidence_from_call(tool, arguments, known=frozenset()):
         text = json.dumps(arguments, ensure_ascii=False)
     else:
         text = str(arguments or "")
-    text = text.replace("\\n", " ").replace("\\", "")
-    installed, elsewhere = set(), set()
+    text = re.sub(r"\\+n", "\n", text).replace("\\", "")
+    mentioned, elsewhere = set(), set()
     for prefix, name in SKILL_FILE.findall(text):
         names = expand_name(name, text, known)
-        (installed if INSTALLED_ROOT.search(prefix) else elsewhere).update(names)
+        mentioned |= names
+        if not INSTALLED_ROOT.search(prefix):
+            elsewhere |= names
     directories = {part for name in SKILL_DIR.findall(text) for part in expand_name(name, text, known)}
-    mentioned = installed | elsewhere | (directories & known)
+    mentioned |= directories & known
     editing = tool.lower() in EDIT_TOOLS or "*** Begin Patch" in text
     if editing or len(mentioned) > BULK_LIMIT:
         return {name: "touched" for name in mentioned}
     # The same skill read in two places at once is a comparison of copies.
-    return {name: "loaded" if name in installed - elsewhere else "touched" for name in mentioned}
+    loaded = names_read(tool, text, known) - elsewhere
+    return {name: "loaded" if name in loaded else "touched" for name in mentioned}
 
 
 def content_blocks(content):
@@ -132,8 +153,12 @@ def record_evidence(source, record, known=frozenset()):
     return found
 
 
-def scan_file(source, path, cutoff, known=frozenset()):
-    """Return ({skill: (level, last time)}, undecodable line count) for one session."""
+def scan_file(source, path, cutoff, aliases):
+    """Return ({skill: (level, last time)}, undecodable line count) for one session.
+
+    `aliases` maps every name a skill is known by to its own name, so a session
+    that uses several of them still counts once.
+    """
     session = {}
     bad_lines = 0
     with open_lines(path) as lines:
@@ -150,7 +175,8 @@ def scan_file(source, path, cutoff, known=frozenset()):
             when = parse_time(record.get("timestamp"))
             if when is None or when < cutoff:
                 continue
-            for name, level in record_evidence(source, record, known).items():
+            for name, level in record_evidence(source, record, aliases.keys()).items():
+                name = aliases.get(name, name)
                 old_level, old_when = session.get(name, ("touched", when))
                 if old_level == "loaded" and level == "touched":
                     continue
@@ -176,7 +202,7 @@ def scan_or_none(job):
         return None
 
 
-def scan(home, cutoff, can_unzip, known=frozenset(), workers=4):
+def scan(home, cutoff, can_unzip, aliases, workers=4):
     usage = {}
     sources = {}
     for source in ("codex", "claude", "pi"):
@@ -195,7 +221,7 @@ def scan(home, cutoff, can_unzip, known=frozenset(), workers=4):
             if path.suffix == ".zst" and not can_unzip:
                 info["files_skipped_no_zstd"] += 1
                 continue
-            jobs.append((source, path, cutoff, known))
+            jobs.append((source, path, cutoff, aliases))
         with ThreadPoolExecutor(1) if workers < 2 else ProcessPoolExecutor(workers) as pool:
             results = list(pool.map(scan_or_none, jobs, chunksize=8))
         for result in results:
@@ -236,33 +262,31 @@ def dependents(name, skills):
                    if skill["name"] != name and pattern.search(skill["text"])})
 
 
+def alias_map(skills):
+    aliases = {alias: skill["name"] for skill in skills for alias in sorted(skill["aliases"])}
+    return {**aliases, **{skill["name"]: skill["name"] for skill in skills}}
+
+
 def summarize(skills, usage, cutoff):
     """One row per skill name: copies of a skill share their usage."""
     rows = {}
     for skill in skills:
-        row = rows.setdefault(skill["name"], {"name": skill["name"], "aliases": set(), "paths": [],
+        row = rows.setdefault(skill["name"], {"name": skill["name"], "paths": [],
                                               "installed_at": 0, "manual_only": skill["manual_only"]})
-        row["aliases"] |= skill["aliases"]
         row["paths"] += skill["paths"]
         row["installed_at"] = max(row["installed_at"], skill["installed_at"])
     result = []
     for row in rows.values():
-        found = [usage[alias] for alias in row["aliases"] if alias in usage]
-        by_source = {}
-        for item in found:
-            for source, count in item["by_source"].items():
-                by_source[source] = by_source.get(source, 0) + count
-        last = max((item["last_loaded"] for item in found if item["last_loaded"]), default=None)
-        loaded = sum(item["loaded"] for item in found)
-        touched = sum(item["touched"] for item in found)
+        found = usage.get(row["name"], {})
+        loaded, touched, last = (found.get(key) for key in ("loaded", "touched", "last_loaded"))
         installed = datetime.fromtimestamp(row["installed_at"], timezone.utc)
         result.append({
             "name": row["name"],
             "status": "used" if loaded else "touched-only" if touched else "no-evidence",
-            "loaded_sessions": loaded,
-            "touched_sessions": touched,
+            "loaded_sessions": loaded or 0,
+            "touched_sessions": touched or 0,
             "last_loaded": last.date().isoformat() if last else None,
-            "by_source": by_source,
+            "by_source": found.get("by_source", {}),
             "copy_created": installed.date().isoformat(),
             "copy_newer_than_window": installed > cutoff,
             "manual_only": row["manual_only"],
@@ -283,8 +307,7 @@ def main():
     skills, problems = discover(scope_roots(args))
     if not skills:
         sys.exit("error: no installed skills found in this scope")
-    known = frozenset(alias for skill in skills for alias in skill["aliases"])
-    usage, sources = scan(args.home, cutoff, have_zstd(), known)
+    usage, sources = scan(args.home, cutoff, have_zstd(), alias_map(skills))
     rows = summarize(skills, usage, cutoff)
     unread = unread_sources(args.home)
 
