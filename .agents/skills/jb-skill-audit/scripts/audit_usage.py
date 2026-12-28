@@ -36,11 +36,13 @@ INJECTED = (
 LOOP_VALUES = re.compile(r"\bfor \w+ in ([^;]+?)(?:;|\sdo\b)")
 QUOTED = re.compile(r"[\"'`]([\w.-]+)[\"'`]")
 # Shell commands and file APIs that show a file's content. `sed -i` edits instead.
+# A quote starts a command only as a tool argument or after `sh -c`, not in `echo "cat x"`.
 READER = re.compile(
-    r"(?:^|[\"'`({]|\b(?:do|then|else|xargs|sudo|command)\s)\s*(?:\w+=\S*\s+)*(?:/\S*/)?"
+    r"(?:^\s*[\"'`]?|[({]|(?:[:(\[,]|\s-\w*c)\s*[\"'`]|\b(?:do|then|else|xargs|sudo|command)\s)\s*(?:\w+=\S*\s+)*(?:/\S*/)?"
     r"(?:cat|head|tail|less|more|bat|nl|awk|sed(?!\s+-i))\s"
     r"|\b(?:read_file|readFile\w*|read_text)\b")
 READ_TOOL = re.compile(r"read|view", re.IGNORECASE)
+PRINTED = re.compile(r"\b(echo|printf)((?:\s+-\w+)*)\s+(?:\"[^\"$]*\"|'[^']*')")
 COMMAND_END = re.compile(r"[;|&\n]+")
 REDIRECT = re.compile(r">\s*[\"']?$")
 EDIT_TOOLS = {"edit", "multiedit", "write", "apply_patch"}
@@ -79,8 +81,9 @@ def expand_name(name, text, known):
 def names_read(tool, text, known):
     """Return the installed skills whose SKILL.md this call shows to the model."""
     names = set()
-    # Empty quoted scripts such as '1,5p;9p' so their separators do not split the command.
-    for command in COMMAND_END.split(re.sub(r"'[^'/\n]*'", "''", text)):
+    # Drop printed text, and empty quoted scripts such as '1,5p;9p': neither contains commands.
+    commands = re.sub(r"'[^'/\n]*'", "''", PRINTED.sub(r"\1\2", text))
+    for command in COMMAND_END.split(commands):
         for match in SKILL_FILE.finditer(command):
             before = command[:match.start()]
             if INSTALLED_ROOT.search(match.group(1)) and not REDIRECT.search(before) and (
