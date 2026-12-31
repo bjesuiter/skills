@@ -1,0 +1,279 @@
+import { test, expect } from "bun:test";
+import { existsSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+import { planted, setup } from "./test-support";
+
+const umlaut = "größe.js".normalize();
+function fixture() {
+  const f = setup();
+  function review(name: string, ...args: string[]) {
+    f.env.REPORT = JSON.stringify(planted(name));
+    return f.cli("--engine", "claude", ...args);
+  }
+  function kept(name: string, reported = name, ...args: string[]) {
+    const r = review(reported, ...args);
+    expect(r.code, r.err).toBe(1);
+    expect(r.out, r.err).toContain(`[P1] Planted defect\n${name}:1\n`);
+    expect(r.out).toContain("overall: patch is incorrect");
+  }
+  return { ...f, kept, review, prompt: () => f.read("claude.prompt") };
+}
+test("local diff keeps the real umlaut spelling", () => {
+  const f = fixture();
+  f.write(umlaut, "old\n");
+  f.commit();
+  f.write(umlaut);
+  f.kept(umlaut, umlaut, "--mode", "local");
+  expect(f.prompt()).toContain("+++ b/" + umlaut);
+});
+test("branch diff keeps umlauts", () => {
+  const f = fixture();
+  f.git("checkout", "-q", "-b", "feature");
+  f.write(umlaut);
+  f.commit();
+  f.kept(umlaut, umlaut, "--mode", "branch", "--base", "main");
+});
+test("commit accepts both Unicode normalizations", () => {
+  const f = fixture();
+  f.write("a.js");
+  f.write(umlaut);
+  f.commit();
+  for (const name of [umlaut, umlaut.normalize("NFD")])
+    f.kept(umlaut, name, "--mode", "commit", "--commit", "HEAD");
+});
+test("external diff cannot replace local or branch patches", () => {
+  const f = fixture();
+  f.git("config", "diff.external", "echo external-tool");
+  f.git("checkout", "-q", "-b", "feature");
+  f.write("staged.js", "staged\n");
+  f.git("add", "staged.js");
+  f.write("base.js", "unstaged\n");
+  for (const mode of ["local", "branch"]) {
+    if (mode === "branch") f.commit();
+    f.kept("base.js", "base.js", "--mode", mode, "--base", "main");
+    expect(f.prompt()).toContain("\n+staged");
+    expect(f.prompt()).toContain("\n-base\n+unstaged");
+    expect(f.prompt()).not.toContain("external-tool");
+  }
+});
+test("annotated tag message leaves the first path intact", () => {
+  const f = fixture();
+  f.write("a.js");
+  f.commit();
+  f.git("tag", "-a", "v1", "-m", "release");
+  f.kept("a.js", "a.js", "--mode", "commit", "--commit", "v1");
+});
+test("merge commit lists all resolutions", () => {
+  const f = fixture();
+  for (const branch of ["left", "right"]) {
+    f.git("checkout", "-q", "-b", branch, "main");
+    for (const name of ["a.js", umlaut]) f.write(name, branch + "\n");
+    f.commit();
+  }
+  f.git("merge", "-q", "-s", "ours", "--no-commit", "left");
+  for (const name of ["a.js", umlaut]) f.write(name, "resolved\n");
+  f.commit();
+  for (const name of ["a.js", umlaut]) f.kept(name, name, "--mode", "commit");
+});
+test("untracked file contents reach the engine", () => {
+  const f = fixture();
+  f.write(umlaut, "untracked-marker\n");
+  f.kept(umlaut);
+  expect(f.prompt().split("# Untracked Files").at(-1)?.trim()).toBe(
+    `## ${umlaut}\nuntracked-marker`,
+  );
+});
+test("raw, trimmed, git-quoted and relative paths", () => {
+  const f = fixture();
+  for (const [name, reported] of [
+    [" lead and trail ", " lead and trail "],
+    [" lead and trail ", "lead and trail"],
+    ["new\nline.js", "new\nline.js"],
+    ['tab\t"quote".js', '"tab\\t\\"quote\\".js"'],
+    ["plain.js", "./plain.js"],
+  ]) {
+    f.write(name, "special-marker\n");
+    f.kept(name, reported);
+    expect(f.prompt()).toContain("special-marker");
+    unlinkSync(join(f.repo, name));
+  }
+});
+test("invalid UTF-8 in the index", () => {
+  const f = fixture();
+  f.write("base.js");
+  f.git("add", "base.js");
+  const input = Buffer.from(
+    "100644 " + f.git("rev-parse", ":base.js") + "\tgr\xf6sse.js\n",
+    "latin1",
+  );
+  expect(f.command(["git", "update-index", "--index-info"], input).code).toBe(0);
+  f.git("commit", "-q", "-m", "latin-1 name");
+  for (const path of ["base.js", "gr\ufffdsse.js"]) f.kept(path, path, "--mode", "commit");
+  expect(f.prompt()).toContain("+++ b/gr\ufffdsse.js");
+});
+test("ignores unchanged files and corrects verdict", () => {
+  const f = fixture();
+  f.write("plain.js");
+  const r = f.review("base.js");
+  expect(r.code).toBe(0);
+  expect(r.err).toContain("ignored out-of-scope finding 0: Planted defect (base.js:1)");
+  expect(r.out).toContain("overall: patch is correct");
+});
+test("rejects paths outside the repository", () => {
+  const f = fixture();
+  f.write("plain.js");
+  for (const path of ["/plain.js", "./../plain.js"]) {
+    const r = f.review(path);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("finding 0 uses invalid file path: " + path);
+  }
+});
+
+test("ambiguous UTF-8 replacement spelling cannot identify a changed file", () => {
+  const f = fixture();
+  const blob = f.git("rev-parse", ":base.js");
+  const input = Buffer.from(
+    ["\xf6", "\xff"].map((byte) => "100644 " + blob + "\tgr" + byte + "sse.js\n").join(""),
+    "latin1",
+  );
+  expect(f.command(["git", "update-index", "--index-info"], input).code).toBe(0);
+  f.git("commit", "-q", "-m", "two distinct names");
+  const result = f.review("gr\ufffdsse.js", "--mode", "commit");
+  expect(result.err).toContain("ignored out-of-scope");
+  expect(result.code).toBe(0);
+});
+
+test("release compares the shipped and candidate trees even when both differ from HEAD", () => {
+  const f = fixture();
+  f.git("checkout", "-q", "-b", "stable");
+  f.write("hotfix.js", "shipped fix\n");
+  f.commit();
+  f.git("tag", "-a", "v1", "-m", "published");
+  const released = f.git("rev-parse", "HEAD");
+  f.git("checkout", "-q", "main");
+  f.write("feature.js", "candidate feature\n");
+  f.commit();
+  const candidate = f.git("rev-parse", "HEAD");
+  f.write("later.js", "after candidate\n");
+  f.commit();
+  f.write("local.js", "dirty worktree\n");
+
+  f.kept("hotfix.js", "hotfix.js", "--mode", "release", "--base", "v1", "--commit", candidate);
+  const prompt = f.prompt();
+  expect(prompt).toContain(released);
+  expect(prompt).toContain(candidate);
+  expect(prompt).toContain("-shipped fix");
+  expect(prompt).toContain("+candidate feature");
+  expect(prompt).not.toContain("after candidate");
+  expect(prompt).not.toContain("dirty worktree");
+
+  const branch = f.review("hotfix.js", "--mode", "branch", "--base", "v1");
+  expect(branch.err).toContain("ignored out-of-scope");
+  expect(f.prompt()).not.toContain("shipped fix");
+});
+test("release requires explicit, resolvable endpoints even in a dry run", () => {
+  const f = fixture();
+  for (const args of [[], ["--base", "missing"], ["--base", "HEAD", "--commit", "missing"]]) {
+    const r = f.cli("--mode", "release", "--dry-run", ...args);
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain(args.length ? "rev-parse" : "--base");
+  }
+});
+test("large releases never certify a truncated diff and accept literal file groups", () => {
+  const f = fixture();
+  f.write("a.js", "a".repeat(95000) + "\n");
+  f.write("b.js", "b".repeat(95000) + "\n");
+  f.write("z[1].js", "tail marker\n");
+  f.write("z1.js", "different file\n");
+  f.commit();
+  const args = ["--mode", "release", "--base", "HEAD^"];
+  const preview = f.cli(...args, "--dry-run");
+  expect(preview.code, preview.err).toBe(0);
+  expect(preview.out).toContain("part 1 of 2");
+  expect(existsSync(join(f.root, "codex.prompt"))).toBeFalse();
+  const full = f.cli(...args);
+  expect(full.code).toBe(3);
+  expect(full.out).toContain("--path");
+  expect(full.out).not.toContain("clean");
+  expect(full.out).toContain("part 1 of 2");
+  expect(f.read("codex.prompt")).not.toContain("+tail marker");
+  const token = continuation(full.out);
+  const rest = f.cli(...args, "--continue", token);
+  expect(rest.code, rest.err).toBe(3);
+  expect(rest.out).toContain("part 2 of 2");
+  expect(rest.out).not.toContain("--continue");
+  expect(f.read("codex.prompt")).toContain("+tail marker");
+  expect(f.read("codex.prompt")).not.toContain("+++ b/a.js");
+  f.kept("z[1].js", "z[1].js", ...args, "--path", "b.js", "--path", "z[1].js");
+  expect(f.prompt()).toContain("+tail marker");
+  expect(f.prompt()).toContain("+++ b/b.js");
+  expect(f.prompt()).not.toContain("+++ b/a.js");
+  expect(f.prompt()).not.toContain("different file");
+  expect(f.cli(...args, "--path", "typo").code).not.toBe(0);
+});
+test("scoped local review covers staged, unstaged and untracked changes in scope only", () => {
+  const f = fixture();
+  f.write("base.js", "staged marker\n");
+  f.git("add", "base.js");
+  f.write("base.js", "unstaged marker\n");
+  f.write("notes", "notes marker\n");
+  f.write("excluded", "unrelated marker\n");
+  f.kept("notes", "notes", "--path", "base.js", "--path", "notes");
+  for (const marker of ["+staged marker", "+unstaged marker", "notes marker"])
+    expect(f.prompt()).toContain(marker);
+  expect(f.prompt()).not.toContain("unrelated marker");
+  expect(f.prompt()).not.toContain("excluded");
+});
+
+function continuation(output: string) {
+  const match = output.match(/^next part: repeat with --continue (\S+)$/m);
+  expect(match, output).not.toBeNull();
+  return match![1];
+}
+
+test("continuations preserve long Unicode lines, report findings and reject stale inputs", () => {
+  const f = fixture();
+  f.write("note", "a".repeat(39999) + "🙂" + "b".repeat(40000) + "end-marker");
+  const args = ["--json-output", join(f.root, "result")];
+  const first = f.cli(...args);
+  const cursor = continuation(first.out);
+  expect(first.code).toBe(3);
+  expect(f.read("codex.prompt")).not.toContain("�");
+  expect(JSON.parse(f.read("result")).next).toBe(cursor);
+  const second = f.cli(...args, "--continue", cursor);
+  expect(f.read("codex.prompt")).toContain("🙂");
+  const last = continuation(second.out);
+  const third = f.review("note", ...args, "--continue", last);
+  expect(third.code).toBe(3);
+  expect(third.out).toContain("Planted defect");
+  expect(third.out).not.toContain("--continue");
+  expect(f.prompt()).toContain("end-marker");
+  expect(JSON.parse(f.read("result")).scope).toBe("part 3 of 3 only");
+  f.write("note", "a".repeat(90000));
+  const stale = f.cli("--continue", cursor);
+  expect(stale.code).toBe(1);
+  expect(stale.err).toContain("review input changed");
+  expect(f.read("codex.prompt")).toContain("🙂");
+});
+
+test("one oversized file keeps its path and every changed line across a panel review", () => {
+  const f = fixture();
+  const lines = Array.from({ length: 10000 }, (_, i) => `const value${i} = ${i};`);
+  f.write("base.js", lines.join("\n") + "\n");
+  const first = f.cli("--panel");
+  const head = f.prompt();
+  expect(f.read("codex.prompt")).toBe(head);
+  const rest = f.cli("--panel", "--continue", continuation(first.out));
+  expect(rest.code, rest.err).toBe(3);
+  const tail = f.prompt();
+  expect(f.read("codex.prompt")).toBe(tail);
+  expect(tail).toContain("diff --git a/base.js b/base.js");
+  expect(tail).toContain("part 2 of 2");
+  const received = [head, tail].flatMap((prompt) =>
+    prompt
+      .split("\n")
+      .filter((line) => line.startsWith("+const "))
+      .map((line) => line.slice(1)),
+  );
+  expect(received).toEqual(lines);
+});

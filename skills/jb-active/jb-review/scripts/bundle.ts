@@ -1,5 +1,7 @@
 import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep, extname } from "node:path";
+import type { Options } from "./options";
+import { selectPage, splitText } from "./pages";
 import { buildPrompt } from "./prompt";
 
 function within(path: string, root: string) {
@@ -37,6 +39,8 @@ export function executable(name: string, repo: string) {
     );
   return found;
 }
+type Target = { mode: string; ref: string; candidate?: string };
+
 export function repository() {
   let root = realpathSync(".");
   for (let dir = root; dirname(dir) !== dir; dir = dirname(dir)) {
@@ -60,7 +64,13 @@ export function repository() {
     return run(args).toString().replace(/\r\n?/g, "\n");
   }
   const branch = run(["branch", "--show-current"], false).toString().trim() || "detached";
-  function target(mode: string, base: string | undefined, commit: string) {
+  function target(mode: string, base: string | undefined, commit: string): Target {
+    if (mode === "release") {
+      if (!base) throw Error("release review requires --base <shipped revision>");
+      const pin = (rev: string) =>
+        text("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").trim();
+      return { mode, ref: pin(base), candidate: pin(commit) };
+    }
     if (
       mode === "local" ||
       mode === "uncommitted" ||
@@ -82,11 +92,31 @@ export function repository() {
     }
     throw Error("no review target: clean main checkout and no forced mode");
   }
-  function bundle({ mode, ref }: { mode: string; ref: string }, extra: string, datasets: string[]) {
-    const parts: string[] = [];
+  function bundle(
+    { mode, ref, candidate }: Target,
+    extra: string,
+    options: Pick<Options, "dataset" | "path" | "continue" | "dry-run">,
+  ) {
+    const scope = options.path;
+    const filter = ["--", ...scope];
+    const scoped = (...args: string[]) => text("--literal-pathspecs", ...args, ...filter);
+    const parts: string[][] = [];
+    function patch(value: string) {
+      const chunks = splitText(value, 180000, true);
+      let file = "";
+      return chunks.map((chunk, index) => {
+        const prefix =
+          index && file && !chunk.startsWith("diff --") ? `[continued patch: ${file}]\n` : "";
+        for (const match of chunk.matchAll(/^diff --(?:git|cc|combined) .+$/gm)) file = match[0];
+        return prefix + chunk;
+      });
+    }
+    function fileParts(title: string, path: string | Buffer) {
+      return splitText(read(path), 40000).map((chunk) => title + "\n" + chunk);
+    }
     const rawPaths = new Map<string, string>();
     function paths(...args: string[]) {
-      const bytes = run(args);
+      const bytes = run(["--literal-pathspecs", ...args, ...filter]);
       const entries: Buffer[] = [];
       let start = 0;
       for (let end = bytes.indexOf(0); end >= 0; end = bytes.indexOf(0, start)) {
@@ -99,34 +129,38 @@ export function repository() {
       }
       return entries;
     }
+    const patchOptions = ["--no-ext-diff", "--no-textconv", "--patch", "--find-renames"];
     function diff(...refs: string[]) {
       parts.push(
-        text("diff", ...refs, "--stat"),
-        bounded(text("diff", ...refs, "--no-ext-diff", "--patch", "--find-renames")),
+        [scoped("diff", ...refs, "--stat")],
+        patch(scoped("diff", ...refs, ...patchOptions)),
       );
-      paths("diff", "-z", "--name-only", ...refs);
+      paths("diff", "-z", "--name-only", "--find-renames", ...refs);
     }
     if (mode === "local") {
-      parts.push("# Git Status", text("status", "--short"), "# Staged Diff");
+      parts.push(["# Git Status"], [scoped("status", "--short")], ["# Staged Diff"]);
       diff("--cached");
-      parts.push("# Unstaged Diff");
+      parts.push(["# Unstaged Diff"]);
       diff();
       const files = paths("ls-files", "-z", "--others", "--exclude-standard");
-      if (files.length) parts.push("# Untracked Files");
+      if (files.length) parts.push(["# Untracked Files"]);
       for (const file of files) {
         const path = Buffer.concat([Buffer.from(repo + sep), file]);
-        parts.push(`## ${quoted(file.toString())}\n${read(path)}`);
+        parts.push(fileParts("## " + quoted(file.toString()), path));
       }
+    } else if (candidate) {
+      parts.push(["# Release Diff"], ["released: " + ref], ["candidate: " + candidate]);
+      diff(ref, candidate);
     } else if (mode === "branch") {
-      run(["fetch", "origin", "--quiet"], false);
-      parts.push("# Branch Diff", "base: " + ref);
+      if (!options["dry-run"]) run(["fetch", "origin", "--quiet"], false);
+      parts.push(["# Branch Diff"], ["base: " + ref]);
       diff(ref + "...HEAD");
     } else {
       parts.push(
-        "# Commit Diff",
-        "commit: " + ref,
-        text("show", "--stat", "--format=fuller", ref),
-        bounded(text("show", "--patch", "--find-renames", "--format=fuller", ref)),
+        ["# Commit Diff"],
+        ["commit: " + ref],
+        [scoped("show", "--stat", "--format=fuller", ref)],
+        patch(scoped("show", ...patchOptions, "--format=fuller", ref)),
       );
       // git show prepends annotated tag messages to the first path.
       paths(
@@ -140,36 +174,46 @@ export function repository() {
         ref,
       );
     }
-    const evidence = datasets.map((file) => {
+    if (scope.length && !rawPaths.size) throw Error("no changes match the requested --path group");
+    const evidence = options.dataset.map((file) => {
       if (statSync(file, { throwIfNoEntry: false })?.isDirectory())
         throw Error("--dataset must be a file, got directory: " + file);
-      return `# Dataset: ${file.replace(/^(?:\.\/)+/, "")}\n${read(file)}`;
+      return fileParts("# Dataset: " + file, file);
     });
+    const target = [mode, ref, candidate, scope.length ? "(selected paths only)" : ""]
+      .filter(Boolean)
+      .join(" ");
+    const identity = JSON.stringify([
+      repo,
+      target,
+      scope,
+      extra,
+      run(["rev-parse", "--verify", "HEAD"], false).toString(),
+    ]);
+    const page = selectPage([...parts, ...evidence], identity, options.continue);
+    const select = (section: string[]) =>
+      section.length === 1 ? section[0] : (section[page.index] ?? "");
+    const coverage = page.total > 1 ? `part ${page.index + 1} of ${page.total} only` : "";
     return {
       changed: Array.from(rawPaths.values()),
+      page,
+      coverage,
       prompt: buildPrompt(
         repo,
-        ref ? mode + " " + ref : mode,
-        parts.join("\n\n"),
+        [target, coverage].filter(Boolean).join(" "),
+        parts.map(select).join("\n\n"),
         extra,
-        evidence.join("\n\n"),
+        evidence.map(select).join("\n\n"),
       ),
     };
   }
   return { repo, branch, target, bundle };
 }
 
-function bounded(value: string, limit = 180000) {
-  if (value.length <= limit) return value;
-  const chars = Array.from(value);
-  return chars.length <= limit
-    ? value
-    : chars.slice(0, limit).join("") + `\n\n[truncated at ${limit} characters]\n`;
-}
 function read(file: string | Buffer) {
   try {
     const data = readFileSync(file);
-    return data.includes(0) ? "[binary file omitted]" : bounded(data.toString(), 40000);
+    return data.includes(0) ? "[binary file omitted]" : data.toString();
   } catch (e) {
     return `[unreadable: ${String(e)}]`;
   }

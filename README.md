@@ -33,7 +33,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 - `linuxserver-image-scaffold` — Scaffold LinuxServer.io-style Docker image repos (Alpine/Ubuntu/both)
 
 ### Code Review & Quality
-- `jb-autoreview` — Structured second-model autoreview via Codex/Claude for local, branch, commit, and PR diffs
+- [`jb-review`](skills/jb-active/jb-review/SKILL.md) — Review changes by risk, fix verified issues and summarize by default. Ask for audit only to get detailed findings without edits.
 - `jb-clawpatch-review` — Clawpatch semantic repo review, persistent findings reports, explicit fixes, and revalidation
 - `jb-test-audit` — Router for test analyses: runs or suggests the value, event-waiting, isolation, and coverage-gap checks that apply, with shared evidence and validation steps
 - `jb-tooling-audit` — Use `$jb-tooling-audit speed` to rank local development speedups, or audit feedback speed, CI, incremental checks, agent readiness, tool upgrades, and redundant tooling
@@ -89,7 +89,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 
 ### bholmesdev skills
 
-- [`jb-simplify`](skills/bholmesdev-skills/jb-simplify/SKILL.md) — Review a finished code diff for names, comments, structure, efficiency, fix depth, and overfitting
+- [`jb-simplify`](skills/bholmesdev-skills/jb-simplify/SKILL.md) — Audit a finished diff for simplicity and efficiency without editing
 
 ### Jamon Holmgren gists
 

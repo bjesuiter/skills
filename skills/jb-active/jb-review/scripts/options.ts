@@ -14,6 +14,8 @@ const options = {
   help: { ...flag, short: "h" },
   mode: { ...string, default: "auto" },
   base: string,
+  path: repeat,
+  continue: string,
   commit: { ...string, default: "HEAD" },
   engine: string,
   reviewers: string,
@@ -57,7 +59,7 @@ export function parseOptions() {
       );
   }
   choice("engine", v.engine, engines);
-  choice("mode", v.mode, ["auto", "local", "uncommitted", "branch", "commit"]);
+  choice("mode", v.mode, ["auto", "local", "uncommitted", "branch", "commit", "release"]);
   choice("parallel-tests-shell", v["parallel-tests-shell"], [
     "default",
     "cmd",
@@ -120,8 +122,8 @@ export function reviewers(v: Options): Reviewer[] {
   });
 }
 const help = `
-usage: autoreview [-h] [--mode {auto,local,uncommitted,branch,commit}]
-                  [--base BASE] [--commit COMMIT]
+usage: autoreview [-h] [--mode {auto,local,uncommitted,branch,commit,release}]
+                  [--base BASE] [--commit COMMIT] [--path PATH] [--continue TOKEN]
                   [--engine {codex,claude,droid,copilot}]
                   [--reviewers REVIEWERS] [--panel] [--model MODEL]
                   [--thinking THINKING] [--allow-partial-panel]
@@ -141,9 +143,14 @@ Bundle-driven AI code review.
 
 options:
   -h, --help            show this help message and exit
-  --mode {auto,local,uncommitted,branch,commit}
-  --base BASE
-  --commit COMMIT
+  --mode {auto,local,uncommitted,branch,commit,release}
+  --base BASE           Branch base, or required shipped revision in release mode.
+  --commit COMMIT       Single commit or release candidate (default HEAD).
+                        Release compares the two trees directly.
+  --path PATH           Limit to a literal repo-relative file or directory.
+                        Repeat for related paths. Each run covers only its group.
+  --continue TOKEN      Review the next part of the same input. Repeat with
+                        each new token for the rest. Partial reviews exit 3.
   --engine {codex,claude,droid,copilot}
   --reviewers REVIEWERS
                         Comma-separated review panel, e.g. codex,claude or
@@ -186,5 +193,5 @@ options:
                         Require finding text to contain this substring.
   --expect-findings     Treat findings as success; for harness acceptance
                         tests.
-  --dry-run
+  --dry-run             Preview scope and input size without fetching or reviewing.
 `.trim();

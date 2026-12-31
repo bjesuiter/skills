@@ -2,6 +2,12 @@
 
 This page records retired skills, their replacements, and links to archived versions in Git.
 
+## `jb-autoreview`
+
+Renamed to [`jb-review`](../jb-active/jb-review/SKILL.md) as the skill now routes both automatic reviews and read-only audits. Asking for an autoreview still triggers the default audit and fix workflow.
+
+[Last revision under the previous name](https://github.com/bjesuiter/skills/tree/61b693ecfedeee943e49583be3bebcd0fb104525/skills/jb-active/jb-autoreview).
+
 ## `full-send` and `full-stop`
 
 Retired on 2026-11-21 after their workflows moved into the explicit PR modes of

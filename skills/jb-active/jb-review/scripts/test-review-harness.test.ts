@@ -182,8 +182,9 @@ test("ignores checkout executables, symlinks into checkout and local .env", () =
 test("large prompts reach stdin intact and temporary engine files are removed", () => {
   const f = setup();
   f.write("app.js");
-  f.write("instructions", "ä".repeat(150000) + " end-of-input");
-  const result = f.cli("--reviewers", "all", "--prompt-file", "instructions");
+  const instructions = join(f.root, "instructions");
+  writeFileSync(instructions, "ä".repeat(150000) + " end-of-input");
+  const result = f.cli("--reviewers", "all", "--prompt-file", instructions);
   expect(result.code, result.err).toBe(0);
   for (const engine of engines) {
     expect(f.read(engine + ".prompt")).toContain(" end-of-input");

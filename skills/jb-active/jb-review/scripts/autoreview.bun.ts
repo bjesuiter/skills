@@ -56,13 +56,17 @@ async function main() {
   console.log("tools: " + (v["no-tools"] ? "off" : "on"));
   console.log("web_search: " + (v["no-web-search"] ? "off" : "on"));
   if (target.ref) console.log("ref: " + target.ref);
-  if (v["dry-run"]) return 0;
+  if (target.candidate) console.log("candidate: " + target.candidate);
+  if (v.path.length) console.log("review scope: selected paths only " + JSON.stringify(v.path));
   const extra = [
     ...v.prompt,
     ...v["prompt-file"].map((file) => readFileSync(file, "utf8").replace(/\r\n?/g, "\n")),
   ].join("\n\n");
-  const { changed, prompt } = git.bundle(target, extra, v.dataset);
+  const { changed, prompt, page, coverage } = git.bundle(target, extra, v);
+  if (coverage)
+    console.log(`review scope: ${coverage}. Use --path to review related files together.`);
   console.log(`bundle: ${Array.from(prompt).length} chars`);
+  if (v["dry-run"]) return 0;
   const required = v["require-finding"];
   async function one(p: Reviewer) {
     return validate(extract(await review(v, p, git.repo, prompt)), changed, panel ? [] : required);
@@ -92,14 +96,19 @@ async function main() {
     status = 0;
   try {
     report = panel ? await all() : await one(people[0]);
-    if (v["json-output"]) writeFileSync(v["json-output"], JSON.stringify(report, null, 2) + "\n");
-    const text = render(report, panel);
+    const scope = [coverage, v.path.length ? "selected paths only" : ""].filter(Boolean).join(", ");
+    const result = scope ? { ...report, scope, next: page.next } : report;
+    if (v["json-output"]) writeFileSync(v["json-output"], JSON.stringify(result, null, 2) + "\n");
+    const text =
+      render(report, panel, scope) +
+      (page.next ? `next part: repeat with --continue ${page.next}\n` : "");
     if (v.output) writeFileSync(v.output, text);
     process.stdout.write(text);
   } finally {
     if (finish) status = await finish();
   }
   if (status) return 1;
+  if (coverage) return 3;
   if (v["expect-findings"]) return report.findings.length ? 0 : 1;
   return report.findings.length || report.overall_correctness === "patch is incorrect" ? 1 : 0;
 }

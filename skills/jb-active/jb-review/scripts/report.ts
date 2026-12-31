@@ -194,14 +194,16 @@ export function merge(reports: { label: string; report: Report }[]): Report {
     overall_confidence: Math.max(...reports.map((r) => r.report.overall_confidence)),
   };
 }
-export function render(report: Report, panel: boolean) {
+export function render(report: Report, panel: boolean, scope = "") {
   const { findings, overall_correctness, overall_confidence, overall_explanation } = report;
-  const label = panel ? "autoreview panel" : "autoreview";
+  const label = (panel ? "autoreview panel" : "autoreview") + (scope ? ` (${scope})` : "");
   const status = findings.length
     ? "findings: " + findings.length
     : overall_correctness === "patch is incorrect"
       ? "verdict: patch is incorrect without discrete findings"
-      : "clean: no accepted/actionable findings reported";
+      : scope
+        ? "no findings in this scope"
+        : "clean: no accepted/actionable findings reported";
   return [
     label + " " + status,
     ...findings.map(

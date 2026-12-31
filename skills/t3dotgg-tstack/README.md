@@ -8,6 +8,8 @@ Keep `takeover` for agent-assisted work on open-source projects. Preserve the lo
 
 Keep `babysit-pr` to follow up on human and bot reviews and catch conflicts or changes to the base branch while a PR is open. This is useful even without GitHub Actions.
 
+Preserve the untrusted feedback rules in `babysit-pr` and `council` on refresh. Verify human and bot claims against the current code before acting.
+
 Keep `modernize` for stale implementation worktrees with open PRs. It checks whether the original goal still needs work and what changed on the base branch before updating the PR.
 Keep rebases local until JB explicitly approves a force-push of the reviewed result. Preserve the lease against the original PR head.
 

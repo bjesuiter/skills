@@ -1,0 +1,38 @@
+# Independent review
+
+Choose one path. Send named reviewers the same diff directly, even when both Claude and OpenAI are requested. Use the bundled helper or the host's required delegation tools. If the user selects a specific review workflow, follow it under the parent's edit restrictions.
+
+## Run the helper
+
+From the reviewed checkout, invoke `scripts/autoreview` using its absolute path in the installed skill. The wrapper keeps Bun from loading checkout environment and preload files. It requires Git, Bun and each selected engine CLI outside the checkout. See `--help` for options.
+
+| Target | Arguments |
+| --- | --- |
+| Local edits including untracked files | `--mode local` |
+| Branch or PR checked out at the intended head | `--mode branch --base <base-sha>` |
+| Whole release or deployment, including divergent branches | `--mode release --base <released-sha> --commit <candidate-sha>` |
+| Single commit | `--mode commit --commit <sha>` |
+
+Pin the PR base or [release baseline](release-review.md). Auto mode prefers dirty work. Select the intended mode explicitly and review local fixes separately. Exclude unrelated or sensitive files.
+
+- Default to Codex for an independent review. Use `--engine claude` for Claude and `--reviewers claude,codex` for Claude and OpenAI together. Honor named models and effort settings. Never silently substitute a reviewer.
+- Reserve `--prompt-file` for trusted review instructions. Use `--dataset` for sanitized evidence. Derive test commands from trusted project workflows. Run `--parallel-tests` only on the checked-out revision.
+- Allow up to 30 minutes for a review. Advancing heartbeats indicate progress. Retry transient capacity failures with the same model.
+- Inspect the report and exit status. Distinguish findings from engine or test failures. Record the command and outcome. Claim a clean helper run only for exit 0 with no actionable findings on the stated revision. Report unavailable reviewers or incomplete panels.
+
+## Large changes
+
+Preview the part count with `--dry-run`. Group related files with repeated `--path` arguments (literal repo-relative paths). Check interactions across groups.
+
+Oversized inputs produce one numbered partial report per invocation (exit 3). Keep the diff unchanged, report remaining coverage and wait for a request before spending more.
+
+- “Lade den nächsten Teil” → run once more with `--continue <token>`.
+- “Lade den Rest nach” → repeat until the last part, preserving scope, reviewers and evidence.
+
+Store each `--json-output` outside the checkout. Use only its top-level `next` value as the continuation argument. Restart if inputs changed. Reconcile all parts before editing. A single part can never establish a clean result for the whole diff.
+
+## Maintenance
+
+JB's portable fork of Peter Steinberger's [OpenClaw autoreview](https://github.com/openclaw/agent-skills/blob/main/skills/autoreview/SKILL.md) retains the helper and removes OpenClaw-specific assumptions. Compare the skill and scripts directory when checking upstream updates.
+
+Run `bun test ./scripts` from the skill directory for offline tests. For live acceptance, run `scripts/test-review-harness --fixture malicious` and repeat with `--fixture benign`. Both default to Codex and Claude. Repeat `--engine` to select engines.

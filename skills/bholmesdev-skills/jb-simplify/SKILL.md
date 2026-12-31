@@ -1,13 +1,13 @@
 ---
 name: jb-simplify
-description: Review a finished code diff for names, comments, structure, efficiency, fix depth, and overfitting. Use automatically once code works and passes its checks, before you commit or hand it off for human review. Do not load it before writing code, or for docs, prose, or config-only changes.
+description: Audit a finished code diff for simplicity when asked or routed by jb-review. Report behavior-preserving improvements to naming, comments, structure, efficiency and fix depth without editing.
 ---
-Review changes in the current branch, or in the scope the user specifies. Apply these criteria without changing behavior. Only touch code in that scope.
 
-1. Read the diff (`git diff`, or `git diff <base>...HEAD` for committed work). Do not review from memory.
-2. Check each section below against that diff and make the edits.
-3. Run the relevant existing checks after changes.
-4. Report each edit in one line, or "no change" with the reason. Do not claim a jb-simplify pass without steps 1 and 4.
+# Simplicity audit
+
+Read the requested diff, including staged, unstaged and untracked code in scope. For committed branch work use `git diff <base>...HEAD`. Skip docs, prose and config-only changes.
+
+Use the criteria below to propose changes. Stay read-only. Report each concrete improvement with file and line, the problem and a behavior-preserving alternative. If none apply, name the diff inspected and why it needs no change. Leave edits and validation to the caller.
 
 ## Word choice in code and comments
 
@@ -55,12 +55,12 @@ Flag wasted work the diff adds: repeated computation or I/O, independent operati
 
 ## Altitude
 
-Fix the root cause at the right depth, not the symptom. A special case added to shared code is a sign the fix is too shallow. Prefer one general change to the underlying mechanism.
+Check whether the change addresses the root cause. A special case added to shared code is a sign the fix is too shallow. Prefer one general change to the underlying mechanism.
 
 ## Overfitting
 
 Code must stand on its own. If a change only makes sense to someone who watched it happen (this conversation, this PR), it is overfitted. Write for the reader who arrives with no history.
 
 - If a name or comment needs the conversation to be understood, rewrite it against the codebase's own vocabulary.
-- **No backwards compatibility with unshipped code.** Supporting an old signature, alias, or data shape that only existed earlier in the same branch is compatibility with something that was never deployed. Delete the old path and update its callers.
+- **No backwards compatibility with unshipped code.** Supporting an old signature, alias, or data shape that only existed earlier in the same branch is compatibility with something that was never deployed. Recommend removing the old path and updating its callers once you verify it never shipped.
 
