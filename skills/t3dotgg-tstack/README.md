@@ -9,6 +9,7 @@ Keep `takeover` for agent-assisted work on open-source projects. JB uses it infr
 Keep `babysit-pr` to follow up on human and bot reviews and catch conflicts or changes to the base branch while a PR is open. This is useful even without GitHub Actions.
 
 Keep `modernize` for stale implementation worktrees with open PRs. It checks whether the original goal still needs work and what changed on the base branch before updating the PR.
+Keep rebases local until JB explicitly approves a force-push of the reviewed result. Preserve the lease against the original PR head.
 
 JB's adaptations of `full-send` and `full-stop` are the explicit PR modes of two local-first skills. Both use GitHub PR preparation from `prepare-merge`. `integrate pr` merges once the gate passes. `prepare-merge pr` leaves the PR open for a human merge. Tie evidence to the reviewed commits, rerun affected checks when the base advances, and request a targeted re-review if conflict resolution changes behavior.
 
