@@ -115,7 +115,7 @@ For small stacks, review each commit explicitly or review the whole branch again
 
 ## Engines
 
-Codex is the default and usually the best closeout engine:
+Codex defaults to high reasoning effort. Override it with `--thinking codex=medium`.
 
 ```bash
 <autoreview-helper> --engine codex
@@ -146,7 +146,7 @@ Multi-reviewer panels are opt-in only. Use them when explicitly requested or whe
 ```bash
 <autoreview-helper> --panel
 <autoreview-helper> --reviewers codex,claude
-<autoreview-helper> --reviewers codex:gpt-5.1:high,claude:sonnet:max
+<autoreview-helper> --reviewers codex:gpt-6.3-astra:high,claude:claude-opus-5-6:max
 ```
 
 ## Guardrails

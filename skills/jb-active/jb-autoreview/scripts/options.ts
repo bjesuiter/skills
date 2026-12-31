@@ -108,7 +108,7 @@ export function reviewers(v: Options): Reviewer[] {
     if (seen.has(engine)) throw Error("reviewer specified more than once: " + engine);
     seen.add(engine);
     const model = m || models(engine),
-      thinking = t || efforts(engine);
+      thinking = t || efforts(engine) || (engine === "codex" ? "high" : undefined);
     if (thinking && !levels[engine].includes(thinking))
       throw Error(
         `invalid thinking level for ${engine}: ${thinking} (valid: ${levels[engine].join(", ") || "none"})`,
@@ -147,13 +147,13 @@ options:
   --engine {codex,claude,droid,copilot}
   --reviewers REVIEWERS
                         Comma-separated review panel, e.g. codex,claude or
-                        codex:gpt-5:high.
+                        codex:gpt-6.3-astra:high.
   --panel               Run a Codex/Claude review panel unless --engine
                         changes the first reviewer.
   --model MODEL         Model for all reviewers or engine=model. Repeatable.
   --thinking THINKING   Thinking/effort for all reviewers or engine=level.
-                        Repeatable. Codex: low, medium, high, xhigh. Claude:
-                        low, medium, high, xhigh, max.
+                        Repeatable. Codex: low, medium, high (default), xhigh.
+                        Claude: low, medium, high, xhigh, max.
   --allow-partial-panel
                         Continue panel output when one reviewer fails.
   --codex-bin CODEX_BIN

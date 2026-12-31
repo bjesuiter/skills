@@ -199,3 +199,18 @@ test("large prompts reach stdin intact and temporary engine files are removed", 
     }
   }
 });
+
+test("only Codex defaults to high effort and explicit settings take precedence", () => {
+  const f = setup();
+  f.write("app.js");
+  function check(expected: string, ...args: string[]) {
+    const r = f.cli("--engine", "codex", ...args);
+    expect(r.code, r.err).toBe(0);
+    expect(JSON.parse(f.read("codex.args"))).toContain(`model_reasoning_effort="${expected}"`);
+  }
+  check("high", "--panel");
+  expect(JSON.parse(f.read("claude.args"))).not.toContain("--effort");
+  check("medium", "--thinking", "medium");
+  check("low", "--thinking", "medium", "--thinking", "codex=low");
+  check("xhigh", "--thinking", "codex=low", "--reviewers", "codex::xhigh");
+});
