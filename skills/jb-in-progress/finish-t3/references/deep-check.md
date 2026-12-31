@@ -1,9 +1,10 @@
 # Deep-check
 
-Run the bundled read-only [script](../scripts/deep_check.py) from a surviving checkout:
+With Bun and Git installed, run the read-only [script](../scripts/deep_check.bun.ts)
+from a surviving checkout:
 
 ```sh
-uv run --no-project python /path/to/finish-t3/scripts/deep_check.py \
+bun /path/to/finish-t3/scripts/deep_check.bun.ts \
   --worktree /absolute/worktree --main-checkout /absolute/main-checkout
 ```
 

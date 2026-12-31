@@ -3,7 +3,7 @@
 Measure what the skill list costs in every session and how much of each description the model gets to see. Run from the `jb-skill-audit` directory:
 
 ```bash
-uv run python scripts/audit_budget.py
+bun scripts/audit_budget.bun.ts
 ```
 
 Add `--repo PATH` to include a repository's project skills.

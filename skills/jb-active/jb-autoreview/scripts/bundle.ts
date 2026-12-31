@@ -1,0 +1,211 @@
+import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep, extname } from "node:path";
+import { buildPrompt } from "./prompt";
+
+function within(path: string, root: string) {
+  const rel = relative(root, path);
+  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
+}
+function find(name: string, repo: string) {
+  const explicit =
+    isAbsolute(name) || name.includes("/") || (process.platform === "win32" && name.includes("\\"));
+  const dirs = explicit ? [repo] : (process.env.PATH ?? "").split(delimiter).filter(isAbsolute);
+  const extensions =
+    process.platform === "win32" && !extname(name)
+      ? [...(process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";"), ""]
+      : [""];
+  for (const dir of dirs) {
+    for (const ext of extensions) {
+      try {
+        const base = realpathSync(dir);
+        if (!explicit && within(base, repo)) continue;
+        const file = resolve(base, name + ext);
+        if (!statSync(file).isFile() || (!explicit && within(realpathSync(file), repo))) continue;
+        accessSync(file, constants.X_OK);
+        return file;
+      } catch {
+        continue;
+      }
+    }
+  }
+}
+export function executable(name: string, repo: string) {
+  const found = find(name, repo);
+  if (!found)
+    throw Error(
+      `executable not found: ${name}. Install it or pass an explicit trusted path when supported.`,
+    );
+  return found;
+}
+export function repository() {
+  let root = realpathSync(".");
+  for (let dir = root; dirname(dir) !== dir; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".git"))) root = dir;
+  }
+  const git = find("git", root);
+  if (!git) throw Error("git executable not found. Install Git or add it to PATH.");
+  const result = Bun.spawnSync([git, "rev-parse", "--show-toplevel"]);
+  if (result.exitCode) throw Error("autoreview must run inside a git repository");
+  const repo = realpathSync(result.stdout.toString().trim());
+  function run(args: string[], check = true) {
+    const cmd = [git!, "-c", "core.quotePath=false", ...args];
+    const r = Bun.spawnSync(cmd, { cwd: repo, maxBuffer: 1024 ** 3 });
+    if (check && r.exitCode)
+      throw Error(
+        `command failed (${r.exitCode}): ${cmd.join(" ")}\n${r.stderr.toString() || r.stdout.toString()}`,
+      );
+    return r.stdout;
+  }
+  function text(...args: string[]) {
+    return run(args).toString().replace(/\r\n?/g, "\n");
+  }
+  const branch = run(["branch", "--show-current"], false).toString().trim() || "detached";
+  function target(mode: string, base: string | undefined, commit: string) {
+    if (
+      mode === "local" ||
+      mode === "uncommitted" ||
+      (mode === "auto" && text("status", "--porcelain").trim())
+    )
+      return { mode: "local", ref: "" };
+    if (mode === "commit") return { mode, ref: commit };
+    if (mode === "branch" || (mode === "auto" && branch !== "main")) {
+      const gh = !base && find("gh", repo);
+      if (gh) {
+        const r = Bun.spawnSync(
+          [gh, "pr", "view", "--json", "baseRefName", "--jq", ".baseRefName"],
+          { cwd: repo },
+        );
+        if (!r.exitCode && r.stdout.toString().trim())
+          base = "origin/" + r.stdout.toString().trim();
+      }
+      return { mode: "branch", ref: base || "origin/main" };
+    }
+    throw Error("no review target: clean main checkout and no forced mode");
+  }
+  function bundle({ mode, ref }: { mode: string; ref: string }, extra: string, datasets: string[]) {
+    const parts: string[] = [];
+    const rawPaths = new Map<string, string>();
+    function paths(...args: string[]) {
+      const bytes = run(args);
+      const entries: Buffer[] = [];
+      let start = 0;
+      for (let end = bytes.indexOf(0); end >= 0; end = bytes.indexOf(0, start)) {
+        const entry = bytes.subarray(start, end);
+        if (entry.length) {
+          entries.push(entry);
+          rawPaths.set(entry.toString("hex"), entry.toString());
+        }
+        start = end + 1;
+      }
+      return entries;
+    }
+    function diff(...refs: string[]) {
+      parts.push(
+        text("diff", ...refs, "--stat"),
+        bounded(text("diff", ...refs, "--no-ext-diff", "--patch", "--find-renames")),
+      );
+      paths("diff", "-z", "--name-only", ...refs);
+    }
+    if (mode === "local") {
+      parts.push("# Git Status", text("status", "--short"), "# Staged Diff");
+      diff("--cached");
+      parts.push("# Unstaged Diff");
+      diff();
+      const files = paths("ls-files", "-z", "--others", "--exclude-standard");
+      if (files.length) parts.push("# Untracked Files");
+      for (const file of files) {
+        const path = Buffer.concat([Buffer.from(repo + sep), file]);
+        parts.push(`## ${quoted(file.toString())}\n${read(path)}`);
+      }
+    } else if (mode === "branch") {
+      run(["fetch", "origin", "--quiet"], false);
+      parts.push("# Branch Diff", "base: " + ref);
+      diff(ref + "...HEAD");
+    } else {
+      parts.push(
+        "# Commit Diff",
+        "commit: " + ref,
+        text("show", "--stat", "--format=fuller", ref),
+        bounded(text("show", "--patch", "--find-renames", "--format=fuller", ref)),
+      );
+      // git show prepends annotated tag messages to the first path.
+      paths(
+        "log",
+        "--no-walk",
+        "--cc",
+        "--no-show-signature",
+        "-z",
+        "--name-only",
+        "--format=",
+        ref,
+      );
+    }
+    const evidence = datasets.map((file) => {
+      if (statSync(file, { throwIfNoEntry: false })?.isDirectory())
+        throw Error("--dataset must be a file, got directory: " + file);
+      return `# Dataset: ${file.replace(/^(?:\.\/)+/, "")}\n${read(file)}`;
+    });
+    return {
+      changed: Array.from(rawPaths.values()),
+      prompt: buildPrompt(
+        repo,
+        ref ? mode + " " + ref : mode,
+        parts.join("\n\n"),
+        extra,
+        evidence.join("\n\n"),
+      ),
+    };
+  }
+  return { repo, branch, target, bundle };
+}
+
+function bounded(value: string, limit = 180000) {
+  if (value.length <= limit) return value;
+  const chars = Array.from(value);
+  return chars.length <= limit
+    ? value
+    : chars.slice(0, limit).join("") + `\n\n[truncated at ${limit} characters]\n`;
+}
+function read(file: string | Buffer) {
+  try {
+    const data = readFileSync(file);
+    return data.includes(0) ? "[binary file omitted]" : bounded(data.toString(), 40000);
+  } catch (e) {
+    return `[unreadable: ${String(e)}]`;
+  }
+}
+function quoted(name: string) {
+  const escapes: Record<string, string> = {
+    "\x07": "a",
+    "\b": "b",
+    "\t": "t",
+    "\n": "n",
+    "\v": "v",
+    "\f": "f",
+    "\r": "r",
+    '"': '"',
+    "\\": "\\",
+  };
+  const escaped = name.replace(
+    // oxlint-disable-next-line no-control-regex -- Git quotes ASCII control bytes.
+    /[\x00-\x1f\x7f"\\]/g,
+    (c) => "\\" + (escapes[c] ?? c.charCodeAt(0).toString(8).padStart(3, "0")),
+  );
+  return escaped === name ? name : '"' + escaped + '"';
+}
+export function matchPath(name: string, paths: string[]) {
+  const clean = (s: string) =>
+    s
+      .split("/")
+      .filter((p) => p && p !== ".")
+      .join("/") || ".";
+  for (const s of [name, name.trim(), clean(name), clean(name.trim())]) {
+    const exact = paths.filter((path) => path === s);
+    if (exact.length) return exact.length === 1 ? s : undefined;
+  }
+  const wanted = clean(name.trim()).normalize();
+  const matches = paths.filter((p) =>
+    [p, p.trim(), quoted(p)].some((s) => s.normalize() === wanted),
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}

@@ -3,7 +3,7 @@
 Find separate copies of one skill and different skills that do the same job. Run from the `jb-skill-audit` directory:
 
 ```bash
-uv run python scripts/audit_duplicates.py
+bun scripts/audit_duplicates.bun.ts
 ```
 
 It takes the same `--repo` and `--no-global` options as the usage scan. Links to one directory count as one skill.

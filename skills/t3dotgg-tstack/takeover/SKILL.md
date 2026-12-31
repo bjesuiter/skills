@@ -9,9 +9,11 @@ Take responsibility for finishing the original goal while preserving the
 original contributors' credit. Do not defend an implementation just because
 another agent already built it.
 
-Read the source PR, branch, or thread, including review findings and the user's
-later corrections. Resolve the handoff to the actual code and current head,
-and account for uncommitted work. Treat the handoff as context, not proof.
+First run `jb-catch-up` in assessment-only mode on the source PR, branch or
+thread. If resolved, report the evidence and stop. If unclear, resolve the
+evidence gap before proceeding. Only continue with pending work. If the
+skill is unavailable, assess the goal and later corrections against the live
+base, head, reviews and local edits read-only. Apply the same stop rules.
 
 For a replacement PR, import the original commits onto a new branch and add
 your fixes separately. Honor an explicitly requested in-place or stacked
