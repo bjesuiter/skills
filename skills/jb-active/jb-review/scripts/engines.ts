@@ -140,6 +140,7 @@ export async function review(
   { engine, model, thinking }: Reviewer,
   repo: string,
   prompt: string,
+  sourceRepo = repo,
 ) {
   const tools = !v["no-tools"],
     web = !v["no-web-search"],
@@ -160,7 +161,7 @@ export async function review(
   };
   const bin = executable(
     bins[engine] ?? process.env[engine.toUpperCase() + "_BIN"] ?? engine,
-    repo,
+    sourceRepo,
   );
   const selected = model ? ["--model", model] : [];
   if (engine === "claude") {

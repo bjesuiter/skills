@@ -210,7 +210,9 @@ export function render(report: Report, panel: boolean, scope = "") {
       (f) =>
         `[${f.priority}] ${f.title}\n${f.code_location.file_path}:${f.code_location.line}\n${f.body}\n`,
     ),
-    `overall: ${overall_correctness} (${overall_confidence})`,
+    scope
+      ? `${overall_correctness.replace("patch", "reviewed scope")} (${overall_confidence})`
+      : `overall: ${overall_correctness} (${overall_confidence})`,
     overall_explanation,
     "",
   ].join("\n");

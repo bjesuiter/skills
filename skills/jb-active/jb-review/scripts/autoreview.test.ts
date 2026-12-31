@@ -14,7 +14,9 @@ function fixture() {
     const r = review(reported, ...args);
     expect(r.code, r.err).toBe(1);
     expect(r.out, r.err).toContain(`[P1] Planted defect\n${name}:1\n`);
-    expect(r.out).toContain("overall: patch is incorrect");
+    expect(r.out).toContain(
+      args.includes("--path") ? "reviewed scope is incorrect" : "overall: patch is incorrect",
+    );
   }
   return { ...f, kept, review, prompt: () => f.read("claude.prompt") };
 }
@@ -276,4 +278,66 @@ test("one oversized file keeps its path and every changed line across a panel re
       .map((line) => line.slice(1)),
   );
   expect(received).toEqual(lines);
+});
+
+test("many small files share one input budget and partial reports never certify the patch", () => {
+  const f = fixture();
+  for (let i = 0; i < 10; i++) f.write("file-" + i, "x".repeat(39000) + "marker-" + i);
+  const seen: string[] = [];
+  let args: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = f.cli("--json-output", join(f.root, "result"), ...args);
+    expect(r.code, r.err).toBe(3);
+    const prompt = f.read("codex.prompt");
+    expect(prompt.length).toBeLessThanOrEqual(180000);
+    seen.push(...(prompt.match(/marker-\d/g) ?? []));
+    const result = JSON.parse(f.read("result"));
+    expect(result.overall_correctness).toBeUndefined();
+    expect(result.scope_correctness).toBe("reviewed scope is correct");
+    expect(r.out).not.toContain("patch is correct");
+    if (!result.next) break;
+    args = ["--continue", result.next];
+  }
+  expect(seen).toEqual(Array.from({ length: 10 }, (_, i) => "marker-" + i));
+});
+
+test("a path group must match each path and retain findings across the change", () => {
+  const f = fixture();
+  f.git("mv", "base.js", "renamed.js");
+  f.write("other.js");
+  f.commit();
+  const args = ["--mode", "release", "--base", "HEAD^", "--path", "renamed.js"];
+  const typo = f.cli(...args, "--path", "missing.js");
+  expect(typo.code).toBe(1);
+  expect(typo.err).toContain("missing.js");
+  f.kept("other.js", "other.js", ...args, "--path", "base.js");
+  expect(f.prompt()).not.toContain("other.js");
+});
+
+test("release reviewer reads the candidate and cleanup preserves the dirty checkout", () => {
+  const f = fixture();
+  f.write("base.js", "candidate version");
+  f.commit();
+  f.write("base.js", "local version");
+  f.env.REVIEW_TEST_PROBE = "base.js";
+  const result = f.cli(
+    "--mode",
+    "release",
+    "--base",
+    "HEAD^",
+    "--parallel-tests",
+    'cat base.js > "$TRACE/seen"',
+  );
+  expect(result.code, result.err).toBe(0);
+  expect(f.read("seen")).toBe("candidate version");
+  expect(f.read("codex.probe")).toBe("candidate version");
+  expect(f.read("repo/base.js")).toBe("local version");
+  const reviewed = f.read("codex.prompt").match(/Repository: (.*)/)![1];
+  expect(existsSync(reviewed)).toBeFalse();
+  f.env.FAIL = "codex";
+  const failed = f.cli("--mode", "release", "--base", "HEAD^");
+  expect(failed.code).toBe(1);
+  const retry = f.read("codex.prompt").match(/Repository: (.*)/)![1];
+  expect(retry).not.toBe(reviewed);
+  expect(existsSync(retry)).toBeFalse();
 });

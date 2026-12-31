@@ -24,14 +24,29 @@ export function splitText(value: string, limit: number, patch = false) {
   return pages;
 }
 
-export function selectPage(sections: string[][], identity: string, cursor?: string) {
-  const total = sections.reduce((n, section) => Math.max(n, section.length), 1);
-  if (total === 1 && cursor === undefined) return { index: 0, total };
-  const hash = createHash("sha256").update(identity);
+// A section's continuation starts a fresh page. Small sections share space.
+export function selectPage(
+  sections: string[][],
+  budget: number,
+  identity: string,
+  cursor?: string,
+) {
+  const pages = [""];
   for (const section of sections) {
-    hash.update("[" + section.length + "]");
-    for (const text of section) hash.update(text.length + ":").update(text);
+    for (const [i, chunk] of section.entries()) {
+      if (!chunk) continue;
+      if (chunk.length > budget)
+        throw Error("review section exceeds the input budget. Narrow the scope with --path.");
+      const last = pages.length - 1;
+      if (i > 0 || (pages[last] && pages[last].length + 2 + chunk.length > budget))
+        pages.push(chunk);
+      else pages[last] += (pages[last] ? "\n\n" : "") + chunk;
+    }
   }
+  const total = pages.length;
+  if (total === 1 && cursor === undefined) return { index: 0, total, text: pages[0] };
+  const hash = createHash("sha256").update(identity);
+  for (const text of pages) hash.update(text.length + ":").update(text);
   const id = hash.digest("hex");
   const index = cursor === undefined ? 0 : Number(cursor.split(".")[0]) - 1;
   if (
@@ -40,5 +55,5 @@ export function selectPage(sections: string[][], identity: string, cursor?: stri
   )
     throw Error("invalid continuation or review input changed. Restart the review.");
   const next = index + 1 < total ? `${index + 2}.${id}` : undefined;
-  return { index, total, next };
+  return { index, total, next, text: pages[index] };
 }

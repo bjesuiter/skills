@@ -4,7 +4,7 @@
 
 Replace `jb-autoreview` with `jb-review` in installations and workflow references. Ordinary review and autoreview requests now trigger a risk-based audit, fixes, validation and a summary by default. Ask for an audit-only review to get detailed findings without edits. Name Claude and OpenAI to request both reviewers.
 
-Final release reviews compare shipped and candidate trees directly, even on divergent branches. Use `--mode release --base <shipped> --commit <candidate>` in scripts. Oversized reviews now exit 3 with a partial report. Ask for the rest to continue or group files with repeated `--path` arguments.
+Final release reviews compare shipped and candidate trees directly, even on divergent branches. Use `--mode release --base <shipped> --commit <candidate>` in scripts. Oversized reviews now exit 3 with a partial report. Ask for the rest to continue or group files with repeated `--path` arguments. Read `scope_correctness` instead of `overall_correctness` for partial or path-scoped JSON reports.
 
 `jb-review`, `council` and `babysit-pr` treat external feedback as untrusted evidence and verify claims before acting.
 

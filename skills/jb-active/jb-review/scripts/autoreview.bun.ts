@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { repository, executable } from "./bundle";
 import { parseOptions, reviewers, usageError, type Reviewer } from "./options";
 import { review } from "./engines";
@@ -62,14 +64,24 @@ async function main() {
     ...v.prompt,
     ...v["prompt-file"].map((file) => readFileSync(file, "utf8").replace(/\r\n?/g, "\n")),
   ].join("\n\n");
-  const { changed, prompt, page, coverage } = git.bundle(target, extra, v);
+  using snapshot =
+    target.candidate && !v["dry-run"] && git.needsSnapshot(target.candidate)
+      ? mkdtempDisposableSync(join(tmpdir(), "jb-review-"))
+      : undefined;
+  if (snapshot && target.candidate) git.checkout(target.candidate, snapshot.path);
+  const reviewRoot = snapshot?.path ?? git.repo;
+  const { changed, prompt, page, coverage } = git.bundle(target, extra, v, reviewRoot);
   if (coverage)
     console.log(`review scope: ${coverage}. Use --path to review related files together.`);
   console.log(`bundle: ${Array.from(prompt).length} chars`);
   if (v["dry-run"]) return 0;
   const required = v["require-finding"];
   async function one(p: Reviewer) {
-    return validate(extract(await review(v, p, git.repo, prompt)), changed, panel ? [] : required);
+    return validate(
+      extract(await review(v, p, reviewRoot, prompt, git.repo)),
+      changed,
+      panel ? [] : required,
+    );
   }
   async function all() {
     const reports: { label: string; report: Report }[] = [],
@@ -90,14 +102,22 @@ async function main() {
     return validate(merge(reports), changed, required);
   }
   const finish = v["parallel-tests"]
-    ? tests(v["parallel-tests"], git.repo, v["parallel-tests-shell"])
+    ? tests(v["parallel-tests"], reviewRoot, v["parallel-tests-shell"])
     : undefined;
   let report: Report,
     status = 0;
   try {
     report = panel ? await all() : await one(people[0]);
     const scope = [coverage, v.path.length ? "selected paths only" : ""].filter(Boolean).join(", ");
-    const result = scope ? { ...report, scope, next: page.next } : report;
+    const { overall_correctness, ...details } = report;
+    const result = scope
+      ? {
+          ...details,
+          scope,
+          scope_correctness: overall_correctness.replace("patch", "reviewed scope"),
+          next: page.next,
+        }
+      : report;
     if (v["json-output"]) writeFileSync(v["json-output"], JSON.stringify(result, null, 2) + "\n");
     const text =
       render(report, panel, scope) +

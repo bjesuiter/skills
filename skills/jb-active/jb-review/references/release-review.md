@@ -4,7 +4,7 @@
 
 Honor an explicit branch, PR or range. Otherwise identify the last published version of the affected product on this release line, or the deployed revision for a deployment. Verify it from release records and pin both that commit and the candidate. Keep unrelated local edits out. If the baseline is uncertain, resolve it before claiming full coverage.
 
-Read the commit history for intent. For a whole release use `--mode release --base <released> --commit <candidate>` for the [independent review](independent-review.md). This compares the two trees directly even when the release branches diverged. Inspect dependencies and run checks at the candidate revision. Check interactions across groups and disclose any missing coverage.
+Read the commit history for intent. For a whole release use `--mode release --base <released> --commit <candidate>` for the [independent review](independent-review.md). This compares the two trees directly even when the release branches diverged. If HEAD differs or the checkout is dirty, the helper runs reviewers and parallel checks in a disposable local clone of the candidate. Verify dependency setup there before relying on checks. Check interactions across groups and disclose any missing coverage.
 
 ## Look for failures across changes
 

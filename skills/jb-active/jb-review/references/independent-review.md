@@ -22,14 +22,14 @@ Pin the PR base or [release baseline](release-review.md). Auto mode prefers dirt
 
 ## Large changes
 
-Preview the part count with `--dry-run`. Group related files with repeated `--path` arguments (literal repo-relative paths). Check interactions across groups.
+Preview the part count with `--dry-run`. Group related files with repeated `--path` arguments. Each literal repo-relative path must match a change. Check interactions across groups and retain verified findings elsewhere in the diff.
 
 Oversized inputs produce one numbered partial report per invocation (exit 3). Keep the diff unchanged, report remaining coverage and wait for a request before spending more.
 
 - “Lade den nächsten Teil” → run once more with `--continue <token>`.
 - “Lade den Rest nach” → repeat until the last part, preserving scope, reviewers and evidence.
 
-Store each `--json-output` outside the checkout. Use only its top-level `next` value as the continuation argument. Restart if inputs changed. Reconcile all parts before editing. A single part can never establish a clean result for the whole diff.
+Store each `--json-output` outside the checkout. Use only its top-level `next` value as the continuation argument. Restart if inputs changed. Reconcile all parts before editing. Scoped reports use `scope_correctness`. Never infer a whole-diff verdict from a single group or part.
 
 ## Maintenance
 

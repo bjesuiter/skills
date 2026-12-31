@@ -40,6 +40,7 @@ const arg=key=>args[args.indexOf(key)+1]
 const prompt=engine==="droid"?readFileSync(arg("-f"),"utf8"):engine==="copilot"?readFileSync("prompt.txt","utf8"):await Bun.stdin.text()
 const prefix=env.TRACE+"/"+engine
 writeFileSync(prefix+".prompt",prompt)
+if(env.REVIEW_TEST_PROBE)writeFileSync(prefix+".probe",readFileSync(env.REVIEW_TEST_PROBE))
 writeFileSync(prefix+".args",JSON.stringify(args))
 if(env.BARRIER){
  writeFileSync(prefix+".ready","")

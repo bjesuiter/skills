@@ -67,13 +67,7 @@ export const schema = {
     },
   },
 };
-export function buildPrompt(
-  repo: string,
-  targetLine: string,
-  bundle: string,
-  extraPrompt: string,
-  datasets: string,
-) {
+export function buildPrompt(repo: string, targetLine: string, bundle: string, extraPrompt: string) {
   return `You are a senior code reviewer. Review the provided git change bundle only.
 
         Hard rules:
@@ -91,14 +85,13 @@ export function buildPrompt(
         - Include security findings: injection, secret leaks, authz/authn bypass, path traversal, unsafe deserialization, unsafe filesystem or shell use, privacy leaks, and credential handling.
         - Do not reject legitimate functionality merely because it touches shell, filesystem, network, auth, or sensitive data. Report a security finding only when the patch creates a concrete exploitable risk, removes an important safety check, or lacks validation at a trust boundary.
         - For each finding, use the smallest file/line location that demonstrates the issue.
-        - If there are no actionable findings, return an empty findings array and mark the patch correct.
+        - Evaluate only the supplied scope. For a partial review, limit your explanation and verdict to this part. Retain concrete cross-file defects.
+        - If there are no actionable findings, return an empty findings array and mark the reviewed scope correct.
 
         Review target: ${targetLine}
         Repository: ${repo}
 
         ${extraPrompt}
-
-        ${datasets}
 
         # Change Bundle
         ${bundle}`
