@@ -5,8 +5,8 @@ description: Use when the user asks to commit, group Git changes, or draft commi
 
 # Committer
 
-Inspect staged, unstaged, and untracked changes.
+Inspect staged, unstaged, and untracked changes. Use the requested scope, defaulting to all coherent changes in the working tree.
 
-Include all coherent changes in the working tree.
+Group changes by logical purpose and draft a concise message for each group.
 
-Create one commit per logical change with a concise message describing its purpose. Push after creating all requested commits.
+Only when asked to commit, create one commit per group and push after the last commit.
