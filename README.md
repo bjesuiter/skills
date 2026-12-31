@@ -77,7 +77,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 - [`leaving-pr-comments`](skills/t3dotgg-tstack/leaving-pr-comments/SKILL.md) — Write GitHub pull request comments
 - [`modernize`](skills/t3dotgg-tstack/modernize/SKILL.md) — Identify and address outdated code and practices
 - [`sol-loop`](skills/t3dotgg-tstack/sol-loop/SKILL.md) — Iterate on implementation with independent review
-- [`takeover`](skills/t3dotgg-tstack/takeover/SKILL.md) — Take over a pull request, branch, or agent thread
+- [`takeover`](skills/t3dotgg-tstack/takeover/SKILL.md) — Take over pending work on a pull request, branch, or agent thread. Install `jb-catch-up` alongside it.
 
 ### HumanLayer
 
@@ -97,6 +97,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 
 ## In progress
 
+- [`jb-catch-up`](skills/jb-in-progress/jb-catch-up/SKILL.md) — Summarize ongoing work or close obsolete PRs and settle a resolved thread.
 - [`repo-cheef`](skills/jb-in-progress/repo-cheef/SKILL.md) — Coordinate T3 topic threads, verify feature delivery, and route authorized integration to `integrate`.
 - [`integrate`](skills/jb-in-progress/integrate/SKILL.md) — Merge locally and push the target branch. Use `integrate pr` to merge through GitHub. Install `prepare-merge` alongside it. Awaiting testing. Discoverable through the Skills CLI.
 - [`prepare-merge`](skills/jb-in-progress/prepare-merge/SKILL.md) — Prepare a branch locally. Use `prepare-merge pr` to prepare a GitHub PR and leave it open. Awaiting testing. Discoverable through the Skills CLI.
