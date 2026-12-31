@@ -1,6 +1,6 @@
 import { test, expect, spyOn } from "bun:test";
 import { join } from "node:path";
-import { existsSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, existsSync, symlinkSync, writeFileSync } from "node:fs";
 import { setup, planted, clean } from "./test-support";
 import { engines } from "./options";
 import { run } from "./engines";
@@ -164,6 +164,13 @@ test("ignores checkout executables, symlinks into checkout and local .env", () =
   symlinkSync(join(f.repo, name), join(f.repo, "bun"));
   f.env.PATH = f.repo + ":" + f.root + ":" + f.env.PATH;
   expect(f.command([join(import.meta.dir, "test-review-harness"), "--help"]).code).toBe(0);
+  const nested = join(f.repo, "sub");
+  mkdirSync(join(nested, ".git"), { recursive: true });
+  const result = Bun.spawnSync(
+    [join(import.meta.dir, "autoreview"), "--mode", "local", "--dry-run"],
+    { cwd: nested, env: f.env },
+  );
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
   f.env.CODEX_BIN = name;
   f.write("bunfig.toml", 'preload = ["./preload.ts"]');
   f.write("preload.ts", "process.exit(55)");

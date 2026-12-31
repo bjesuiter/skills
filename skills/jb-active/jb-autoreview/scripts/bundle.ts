@@ -39,8 +39,10 @@ export function executable(name: string, repo: string) {
 }
 export function repository() {
   let root = realpathSync(".");
-  while (!existsSync(join(root, ".git")) && dirname(root) !== root) root = dirname(root);
-  const git = find("git", dirname(root) === root ? realpathSync(".") : root);
+  for (let dir = root; dirname(dir) !== dir; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".git"))) root = dir;
+  }
+  const git = find("git", root);
   if (!git) throw Error("git executable not found. Install Git or add it to PATH.");
   const result = Bun.spawnSync([git, "rev-parse", "--show-toplevel"]);
   if (result.exitCode) throw Error("autoreview must run inside a git repository");

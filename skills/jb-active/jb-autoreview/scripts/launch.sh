@@ -1,11 +1,11 @@
 # Sourced by both wrappers before Bun can load checkout configuration.
 set -ef
 root=$(pwd -P)
-while [ ! -e "$root/.git" ]; do
-  case "$root" in
-    /) root=$(pwd -P); break ;;
-    *) root=$(command -p dirname "$root") ;;
-  esac
+# Include enclosing checkouts even when a nested .git marker is invalid.
+ancestor=$root
+while [ "$ancestor" != / ]; do
+  if [ -e "$ancestor/.git" ]; then root=$ancestor; fi
+  ancestor=$(command -p dirname "$ancestor")
 done
 
 saved_ifs=$IFS
