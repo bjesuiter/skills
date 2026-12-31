@@ -15,10 +15,11 @@ note callout:
 Actual comment starts here.
 ```
 
-Use the verified public name of the model that wrote the comment, and the
-user's name or GitHub login.
-
-If the harness does not expose a model name, use the harness name. Do not guess.
+Use the user's name or GitHub login. For the model that wrote the comment,
+use its verified public display name from the harness, runtime information,
+or model catalog, even if the name is unfamiliar or newer than your training
+cutoff. If you cannot verify a public name, use the harness name. Never guess
+or substitute another model.
 
 Before posting, check the entire comment, including quoted text and
 attachments, for secrets and private details.
