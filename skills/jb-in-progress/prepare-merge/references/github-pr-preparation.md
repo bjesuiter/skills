@@ -8,9 +8,9 @@ Read repository instructions and confirm the intended GitHub repository,
 worktree, source branch, target branch, and existing PR, if any. Use the PR's
 actual target branch or the requested target for a new PR. Use the repository's
 default only when neither specifies one. The request covers commits, pushes,
-PR creation or updates, and a leased rewrite of the task's own branch after a
-rebase where repository policy permits it. Check actual GitHub and harness
-permissions before mutating remote state. In handoff mode, apply the calling
+and PR creation or updates. Never force-push automatically, even via a helper.
+Check actual GitHub and harness permissions
+before mutating remote state. In handoff mode, apply the calling
 skill's auto-merge and queue checks before working on an existing PR.
 
 Inspect staged, unstaged, and outgoing changes. Finish and commit only the
@@ -28,7 +28,8 @@ test and honor harness approvals.
 
 Use direct evidence for the behavior changed. For a bug, reproduce it and
 rerun the same case after the fix where practical. Add a focused regression
-test when existing coverage misses the behavior and the repo has a test setup.
+test when coverage is missing and the repo supports it. Remove temporary
+repro tests unless they meet the repo's criteria for permanent regression coverage.
 For UI or runtime changes, observe the affected behavior in the running app
 when that is what the change claims to fix. If material behavior cannot be
 verified, use the blocker procedure below.
@@ -44,8 +45,10 @@ against the candidate.
 
 1. Fetch the target tip and confirm the live PR head and base ref. If someone
    updated the head or retargeted the PR, inspect that change before proceeding.
-   Preserve concurrent contributions. Rebase the topic branch onto the current
-   target tip when needed, using the repository's branch-update convention.
+   Preserve concurrent contributions. Rebase unpublished work as needed. For
+   published branches, preserve history using a repo-approved update. If a
+   rewrite is unavoidable, obtain explicit approval to rebase and force-push
+   that branch at its inspected remote SHA.
    Resolve conflicts according to intended behavior and ask about ambiguous
    behavior. Request a targeted re-review of any behavior changed by conflict
    resolution. Reuse earlier review only where the reviewed patch and its
@@ -56,16 +59,19 @@ against the candidate.
    scope and proof summary. For an authorized rewrite after rebase, use an
    explicit `--force-with-lease=<ref>:<expected-remote-sha>` against the head
    you inspected. Re-read a rejected lease and reconcile the new head before
-   trying again. Apply handoff mode's live queue checks before pushing.
+   requesting fresh permission. Apply handoff mode's live queue checks before
+   pushing.
    Use the repository's filing workflow or `file-pr` when available. Follow the
    repository's title conventions, explain the problem and solution, include
-   proof and the actual model and harness attribution, and check the title,
-   body, and attachments for secrets or private details before publishing.
+   verification results, tests kept (or none), and the actual model and
+   harness attribution, and check the title, body, and attachments
+   for secrets or private details before publishing.
    In T3 Code, link each created or updated PR with its full URL using
    `link_pull_request` or `link_pull_requests` immediately after publication.
    Open the PR ready for review, or mark an existing draft ready after initial
-   verification. Respect an explicit request to keep it in draft. In handoff
-   mode, verify and report that draft and its outstanding checks or reviews.
+   verification. During handoff revisions, follow the calling skill’s marker
+   rules instead. Respect explicit draft requests. In handoff mode, report the draft and
+   outstanding checks or reviews.
    In merge mode, use the blocker procedure before changing the requested
    draft status. For a draft handoff, verify the live head, base, and draft
    status and report gates that still require a ready PR.
@@ -104,8 +110,9 @@ mode, report when required human approval is the only remaining gate.
 Re-fetch the target branch and re-read the live PR immediately before reporting
 readiness or merging. The gate passes when all of these hold:
 
-- The PR is open and ready for review. The live head and target tip match
-  the verified pair. The branch is up to date under the repository's policy,
+- The PR is open, ready for review and free of a `WIP:` title prefix. The live
+  head and target tip match the verified pair.
+  The branch is up to date under the repository's policy,
   and GitHub reports the PR as mergeable.
 - Proof covers the final diff. Required checks are satisfied under GitHub's
   rules and any repository-required builds or direct checks passed. No known
