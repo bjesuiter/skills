@@ -105,6 +105,22 @@ class ReviewPathTests(unittest.TestCase):
         self.commit()
         self.assert_kept(self.review(UMLAUT, "--mode", "commit", "--commit", "HEAD"), UMLAUT)
 
+    def test_external_diff_tool_does_not_replace_the_patch(self):
+        self.git("config", "diff.external", "echo external-tool")
+        self.git("checkout", "-q", "-b", "feature")
+        self.write("staged.js", "staged\n")
+        self.git("add", "staged.js")
+        self.write("base.js", "unstaged\n")
+        self.review("base.js", "--mode", "local")
+        local = self.prompt
+        self.commit()
+        self.review("base.js", "--mode", "branch", "--base", "main")
+        for mode, prompt in (("local", local), ("branch", self.prompt)):
+            with self.subTest(mode=mode):
+                self.assertIn("\n+staged", prompt)
+                self.assertIn("\n-base\n+unstaged", prompt)
+                self.assertNotIn("external-tool", prompt)
+
     def test_annotated_tag_message_does_not_corrupt_first_path(self):
         self.write("a.js", "new\n")
         self.commit()
