@@ -13,7 +13,7 @@ Give both delegates the same question, constraints, and evidence. Keep reviews a
 
 ## Code reviews
 
-Before review, address known issues and outstanding PR feedback and run relevant checks. Skip fixes for work the user plans to discard. Give both reviewers the same revision and ask each for a score out of 10.
+For review-only requests, preserve the requested revision. When fixes are authorized, address known issues and outstanding PR feedback before review unless the work will be discarded. Run relevant checks. Give both reviewers the same revision and ask each for a score out of 10.
 
 Verify findings as they arrive. Wait until reviewers finish reading a shared checkout before editing it. Apply agreed in-scope fixes when authorized, rerun checks, and request a fresh round. Stop when no actionable issues remain. Explain unresolved objections. If the user marks a review non-blocking, omit late scores and treat late findings as feedback.
 
