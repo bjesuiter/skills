@@ -1,0 +1,113 @@
+#!/usr/bin/env bun
+import { readFileSync, writeFileSync } from "node:fs";
+import { repository, executable } from "./bundle";
+import { parseOptions, reviewers, usageError, type Reviewer } from "./options";
+import { review } from "./engines";
+import { extract, merge, render, validate, type Report } from "./report";
+
+function tests(
+  command: string,
+  repo: string,
+  shell = process.env.AUTOREVIEW_PARALLEL_TESTS_SHELL ?? "default",
+) {
+  console.log("tests: " + command);
+  let cmd: string[];
+  if (shell === "default" || shell === "cmd")
+    cmd =
+      process.platform === "win32"
+        ? [process.env.ComSpec ?? "cmd.exe", "/c", command]
+        : ["/bin/sh", "-c", command];
+  else if (shell === "powershell" || shell === "pwsh")
+    cmd = [
+      executable(shell, repo),
+      "-NoProfile",
+      ...(shell === "powershell" ? ["-ExecutionPolicy", "Bypass"] : []),
+      "-Command",
+      command,
+    ];
+  else throw Error("invalid --parallel-tests-shell/AUTOREVIEW_PARALLEL_TESTS_SHELL: " + shell);
+  const proc = Bun.spawn(cmd, { cwd: repo, stdio: ["inherit", "inherit", "inherit"] });
+  const start = performance.now();
+  return async () => {
+    const code = await proc.exited;
+    console.log(`tests exit: ${code} after ${Math.floor((performance.now() - start) / 1000)}s`);
+    return code;
+  };
+}
+function message(e: unknown) {
+  return e instanceof Error ? e.message : String(e);
+}
+async function main() {
+  const v = parseOptions();
+  const people = reviewers(v);
+  const git = repository();
+  const target = git.target(v.mode, v.base, v.commit);
+  console.log("autoreview target: " + target.mode);
+  console.log("branch: " + git.branch);
+  const panel = people.length > 1;
+  if (panel || v.reviewers || v.panel)
+    console.log("reviewers: " + people.map((p) => p.label).join(", "));
+  else {
+    const p = people[0];
+    console.log("engine: " + p.engine);
+    if (p.model) console.log("model: " + p.model);
+    if (p.thinking) console.log("thinking: " + p.thinking);
+  }
+  console.log("tools: " + (v["no-tools"] ? "off" : "on"));
+  console.log("web_search: " + (v["no-web-search"] ? "off" : "on"));
+  if (target.ref) console.log("ref: " + target.ref);
+  if (v["dry-run"]) return 0;
+  const extra = [
+    ...v.prompt,
+    ...v["prompt-file"].map((file) => readFileSync(file, "utf8").replace(/\r\n?/g, "\n")),
+  ].join("\n\n");
+  const { changed, prompt } = git.bundle(target, extra, v.dataset);
+  console.log(`bundle: ${Array.from(prompt).length} chars`);
+  const required = v["require-finding"];
+  async function one(p: Reviewer) {
+    return validate(extract(await review(v, p, git.repo, prompt)), changed, panel ? [] : required);
+  }
+  async function all() {
+    const reports: { label: string; report: Report }[] = [],
+      failures: string[] = [];
+    await Promise.all(
+      people.map(async (p) => {
+        try {
+          reports.push({ label: p.label, report: await one(p) });
+        } catch (e) {
+          failures.push(p.label + ": " + message(e));
+        }
+      }),
+    );
+    if (failures.length && !v["allow-partial-panel"])
+      throw Error("autoreview panel failed\n" + failures.join("\n"));
+    for (const failure of failures) console.log("panel reviewer failed: " + failure);
+    if (!reports.length) throw Error("autoreview panel produced no reports");
+    return validate(merge(reports), changed, required);
+  }
+  const finish = v["parallel-tests"]
+    ? tests(v["parallel-tests"], git.repo, v["parallel-tests-shell"])
+    : undefined;
+  let report: Report,
+    status = 0;
+  try {
+    report = panel ? await all() : await one(people[0]);
+    if (v["json-output"]) writeFileSync(v["json-output"], JSON.stringify(report, null, 2) + "\n");
+    const text = render(report, panel);
+    if (v.output) writeFileSync(v.output, text);
+    process.stdout.write(text);
+  } finally {
+    if (finish) status = await finish();
+  }
+  if (status) return 1;
+  if (v["expect-findings"]) return report.findings.length ? 0 : 1;
+  return report.findings.length || report.overall_correctness === "patch is incorrect" ? 1 : 0;
+}
+try {
+  process.exitCode = await main();
+} catch (e) {
+  if (e instanceof TypeError && "code" in e && String(e.code).startsWith("ERR_PARSE_ARGS"))
+    usageError(e.message);
+  console.error(message(e));
+  process.exitCode = 1;
+}

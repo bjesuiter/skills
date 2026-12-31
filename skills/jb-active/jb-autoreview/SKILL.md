@@ -14,7 +14,7 @@ This is a JB-generic fork of the OpenClaw/Steipete `autoreview` skill.
 - Original author/source: Peter Steinberger / OpenClaw
 - Fork intent: keep the portable review helper and review discipline, but remove OpenClaw-specific assumptions so the skill can run in any repo.
 
-When asked to check for upstream updates, compare this skill and `scripts/autoreview` against the original URL/repository above.
+When asked to check for upstream updates, compare this skill and its `scripts/` directory against the original URL/repository above.
 
 ## Use When
 
@@ -33,7 +33,7 @@ This is a review workflow, not an approval gate. Treat output as advisory.
 Required:
 
 - `git`
-- Python 3
+- Bun
 - at least one review engine CLI, usually `codex`
 
 Optional:
@@ -52,7 +52,11 @@ From this skill directory:
 scripts/autoreview --help
 ```
 
-If installed globally, resolve the script path from the skill directory before running it. Do not assume the current repo contains this skill.
+If installed globally, resolve the script path from the skill directory before running it. Use the wrapper so Bun skips the reviewed repository’s environment files and preload scripts.
+
+## Test the helper
+
+From the skill directory, run `bun test ./scripts` for offline tests with stub engines. For a live acceptance test, run `scripts/test-review-harness --fixture malicious` and repeat with `--fixture benign`. Both default to Codex and Claude. Repeat `--engine` to select engines.
 
 ## Pick Target
 

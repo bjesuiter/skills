@@ -12,7 +12,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$Harness = Join-Path $PSScriptRoot 'test-review-harness.py'
+$Harness = Join-Path $PSScriptRoot 'test-review-harness.bun.ts'
 $ForwardedArgs = @()
 
 if ($Help) {
@@ -29,17 +29,5 @@ if ($PSBoundParameters.ContainsKey('Engine')) {
     }
 }
 
-$PyLauncher = Get-Command py -ErrorAction SilentlyContinue
-if ($null -ne $PyLauncher) {
-    & $PyLauncher.Source -3 $Harness @ForwardedArgs
-    exit $LASTEXITCODE
-}
-
-$Python = Get-Command python -ErrorAction SilentlyContinue
-if ($null -ne $Python) {
-    & $Python.Source $Harness @ForwardedArgs
-    exit $LASTEXITCODE
-}
-
-Write-Error 'Python 3 is required to run test-review-harness.'
-exit 127
+& bun --config="$PSScriptRoot/bunfig.toml" --no-env-file $Harness @ForwardedArgs
+exit $LASTEXITCODE
