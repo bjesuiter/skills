@@ -23,6 +23,7 @@ Record upstream repositories worth exploring here. For vendored sources, follow 
 
 - [Warp common-skills](https://github.com/warpdotdev/common-skills/tree/main)
 - [tstack](https://github.com/t3dotgg/tstack) · [Local vendor notes](../../../skills/t3dotgg-tstack/README.md)
+- [Matt Pocock skills](https://github.com/mattpocock/skills) · [Local vendor notes](../../../skills/mattpocock-skills/README.md)
 - [HumanLayer skills](https://github.com/humanlayer/skills) · [Local vendor notes](../../../skills/humanlayer-skills/README.md)
 
 ## Inspect upstream candidates

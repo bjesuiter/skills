@@ -4,7 +4,7 @@ Each local vendor directory (`skills/<owner>-<repo>/`) has a `vendor.json5` with
 
 When upstream keeps its `skills/` folder below the repository root, set `upstreamSubdirectory` to the relative path that contains it. A local vendor folder may append that path to its name, with slashes replaced by hyphens. For example, [the Cursor manifest](../../../../skills/cursor-plugins-pstack/vendor.json5) sets `upstreamSubdirectory: "pstack"` and tracks skills under `pstack/skills/`.
 
-When a skill is renamed on import, set `upstreamNames` to map the local skill name to its upstream directory, for example `upstreamNames: { "jb-simplify": "simplify" }`. The update check then diffs the upstream directory.
+For nested directories under `skills/`, use a relative path such as `upstreamNames: { research: "engineering/research" }`. When a skill is renamed on import, set `upstreamNames` to map the local skill name to its upstream directory, for example `upstreamNames: { "jb-simplify": "simplify" }`. The update check then diffs the upstream directory.
 
 Keep the selection and reasons for omissions in the local vendor directory's `README.md`. Check that file before choosing what to export for an update.
 

@@ -19,7 +19,7 @@ npx skills add bjesuiter/skills --all
 
 Use an explicit skill name when you want a specific skill. Installing all discoverable skills can include drafts. For a reproducible installation, [install from a Git tag](.changeset/README.md#install-a-fixed-snapshot).
 
-## Included Skills (42)
+## Included Skills (43)
 
 ### Core Development Workflows
 - `jb-stack-prefs` — JB's preferred stacks by use case, repository comparisons, and preference updates
@@ -78,6 +78,10 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 - [`modernize`](skills/t3dotgg-tstack/modernize/SKILL.md) — Identify and address outdated code and practices
 - [`sol-loop`](skills/t3dotgg-tstack/sol-loop/SKILL.md) — Iterate on implementation with independent review
 - [`takeover`](skills/t3dotgg-tstack/takeover/SKILL.md) — Take over pending work on a pull request, branch, or agent thread. Install `jb-catch-up` alongside it.
+
+### Matt Pocock
+
+- [`research`](skills/mattpocock-skills/research/SKILL.md) — Investigate a question using primary sources and save a cited Markdown note
 
 ### HumanLayer
 

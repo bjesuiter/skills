@@ -7,7 +7,7 @@ type Vendor = {
   repo: string;
   url: string;
   upstreamSubdirectory?: string;
-  /** Local skill name → upstream skill directory, for skills renamed on import. */
+  /** Local skill name → directory relative to the upstream skills folder. */
   upstreamNames?: Record<string, string>;
   gist?: { id: string; files: Record<string, string> };
   track: { type: "release" } | { type: "commit"; branch: string };
@@ -124,7 +124,7 @@ function readVendor(source: string, directory: string): Vendor {
     upstreamNames !== undefined &&
     (gist !== undefined || !upstreamNames || typeof upstreamNames !== "object" || Array.isArray(upstreamNames) ||
       Object.entries(upstreamNames).some(([local, upstream]) =>
-        !/^[a-z0-9-]+$/.test(local) || typeof upstream !== "string" || !/^[\w-][\w.-]*$/.test(upstream)))
+        !/^[a-z0-9-]+$/.test(local) || typeof upstream !== "string" || !upstream.split("/").every(part => /^[\w-][\w.-]*$/.test(part))))
   ) {
     throw new Error("Expected upstreamNames to map local skill names to upstream skill directories.");
   }

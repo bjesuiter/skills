@@ -1,0 +1,7 @@
+{
+  repo: "mattpocock/skills",
+  url: "https://github.com/mattpocock/skills",
+  upstreamNames: { research: "engineering/research" },
+  track: { type: "release" },
+  snapshot: { revision: "v1.3.2", vendoredAt: "2026-12-31" },
+}
