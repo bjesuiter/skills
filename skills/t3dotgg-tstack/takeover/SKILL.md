@@ -12,7 +12,8 @@ another agent already built it.
 First run `jb-catch-up` in assessment-only mode on the source PR, branch or
 thread. If resolved, report the evidence and stop. If unclear, resolve the
 evidence gap before proceeding. Only continue with pending work. If the
-skill is unavailable, report the missing dependency and stop.
+skill is unavailable, assess the goal and later corrections against the live
+base, head, reviews and local edits read-only. Apply the same stop rules.
 
 For a replacement PR, import the original commits onto a new branch and add
 your fixes separately. Honor an explicitly requested in-place or stacked

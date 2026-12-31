@@ -20,10 +20,12 @@ Return the goal, supporting evidence, and one outcome with the next step.
 - **Pending** — Identify the remaining useful changes, decisions or follow-ups.
 - **Unclear** — Identify missing evidence or conflicting instructions.
 
-For `takeover`, assessment-only calls and summary requests, stop here.
+For `takeover`, assessment-only calls and explicit summary-only requests, stop here.
 Leave code, branches, PRs, watches and thread state untouched.
 
 ## Standalone catch-up
+
+A plain “catch up” or “catch me up” invokes this mode.
 
 Summarize pending or unclear work in three short lines and leave everything open.
 Only for a resolved current thread, recheck PR ownership, head SHAs, base and
