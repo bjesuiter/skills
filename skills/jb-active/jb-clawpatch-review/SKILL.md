@@ -7,7 +7,7 @@ description: Use when the user mentions Clawpatch/clawpatch.ai, semantic feature
 
 Use Clawpatch for semantic repo review with persistent findings and optional one-finding-at-a-time repairs.
 
-Clawpatch is not a replacement for `jb-autoreview`: use `jb-autoreview` for final closeout review of a local diff, branch, commit, or PR; use this skill for feature-map-driven repo audits and tracked findings.
+Use `jb-review` for final reviews of local changes, branches, commits or PRs. Use Clawpatch for repo audits based on a feature map and tracked findings.
 
 ## Prerequisites
 

@@ -35,6 +35,7 @@ test("harness stops on first failed acceptance check", () => {
 test("panel and test command overlap, deduplicate findings and write both formats", () => {
   const f = setup();
   f.write("app.js");
+  f.git("add", "app.js");
   f.env.REPORT = JSON.stringify(planted("app.js"));
   f.env.BARRIER = "codex,claude,tests";
   const r = f.cli(
@@ -73,6 +74,7 @@ test("panel and test command overlap, deduplicate findings and write both format
 test("failed parallel tests override success and are awaited on review errors", () => {
   const f = setup();
   f.write("app.js");
+  f.git("add", "app.js");
   for (const fail of ["", "codex"]) {
     f.env.FAIL = fail;
     const r = f.cli("--parallel-tests", "sleep 0.1; exit 7");
@@ -85,6 +87,7 @@ test("failed parallel tests override success and are awaited on review errors", 
 test("partial panels require opt-in and a successful reviewer", () => {
   const f = setup();
   f.write("app.js");
+  f.git("add", "app.js");
   f.env.FAIL = "codex";
   const strict = f.cli("--panel");
   expect(strict.code).toBe(1);
@@ -122,6 +125,7 @@ test("reject malformed reports and unsupported settings", () => {
   const f = setup();
   expect(f.cli().err).toContain("no review target");
   f.write("app.js");
+  f.git("add", "app.js");
   for (const [args, msg] of [
     [["--engine", "droid", "--thinking", "high"], "invalid thinking level"],
     [["--reviewers", "codex,codex"], "reviewer specified more than once"],
@@ -164,6 +168,7 @@ test("ignores checkout executables, symlinks into checkout and local .env", () =
   symlinkSync(join(f.repo, name), join(f.repo, "bun"));
   f.env.PATH = f.repo + ":" + f.root + ":" + f.env.PATH;
   expect(f.command([join(import.meta.dir, "test-review-harness"), "--help"]).code).toBe(0);
+  f.write("base.js");
   const nested = join(f.repo, "sub");
   mkdirSync(join(nested, ".git"), { recursive: true });
   const result = Bun.spawnSync(
@@ -182,8 +187,10 @@ test("ignores checkout executables, symlinks into checkout and local .env", () =
 test("large prompts reach stdin intact and temporary engine files are removed", () => {
   const f = setup();
   f.write("app.js");
-  f.write("instructions", "ä".repeat(150000) + " end-of-input");
-  const result = f.cli("--reviewers", "all", "--prompt-file", "instructions");
+  f.git("add", "app.js");
+  const instructions = join(f.root, "instructions");
+  writeFileSync(instructions, "ä".repeat(150000) + " end-of-input");
+  const result = f.cli("--reviewers", "all", "--prompt-file", instructions);
   expect(result.code, result.err).toBe(0);
   for (const engine of engines) {
     expect(f.read(engine + ".prompt")).toContain(" end-of-input");
@@ -203,6 +210,7 @@ test("large prompts reach stdin intact and temporary engine files are removed", 
 test("only Codex defaults to high effort and explicit settings take precedence", () => {
   const f = setup();
   f.write("app.js");
+  f.git("add", "app.js");
   function check(expected: string, ...args: string[]) {
     const r = f.cli("--engine", "codex", ...args);
     expect(r.code, r.err).toBe(0);

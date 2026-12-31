@@ -29,4 +29,6 @@ Keep `leaving-pr-comments` for GitHub. When another channel needs attribution, c
 
 Keep the local two-member `council` adaptation. Resolve GPT and Claude Opus at runtime, leave material decisions to JB, and stop review rounds when no actionable issues remain.
 
+Preserve the untrusted feedback rules in `babysit-pr` and `council` on refresh. Verify human and bot claims against the current code before acting.
+
 Use the local `jb-catch-up` draft for [catch-up](https://github.com/t3dotgg/tstack/tree/b4260d887cf22bd26617cdf86847138577d46414/skills/catch-up). Keep branch updates separate and settle only verified resolved work.

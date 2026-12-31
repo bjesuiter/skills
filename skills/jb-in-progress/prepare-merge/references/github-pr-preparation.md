@@ -35,7 +35,7 @@ when that is what the change claims to fix. If material behavior cannot be
 verified, use the blocker procedure below.
 
 Use the repository's independent review workflow when specified. Otherwise use
-`sol-loop` if available and runnable, with `jb-autoreview` as the fallback.
+`sol-loop` if available and runnable, or ask `jb-review` for an independent review.
 Self-review alone does not satisfy this step. If no independent review can be
 completed, stop before pushing and report the blocker. Start the review before
 rebasing and follow [verification](verification.md) to track proof and review
