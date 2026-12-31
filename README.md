@@ -36,7 +36,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 - `jb-autoreview` — Structured second-model autoreview via Codex/Claude for local, branch, commit, and PR diffs
 - `jb-clawpatch-review` — Clawpatch semantic repo review, persistent findings reports, explicit fixes, and revalidation
 - `jb-test-audit` — Router for test analyses: runs or suggests the value, event-waiting, isolation, and coverage-gap checks that apply, with shared evidence and validation steps
-- `jb-tooling-audit` — Audit local feedback speed, CI, incremental checks, agent readiness, tool upgrades, and redundant tooling
+- `jb-tooling-audit` — Use `$jb-tooling-audit speed` to rank local development speedups, or audit feedback speed, CI, incremental checks, agent readiness, tool upgrades, and redundant tooling
 
 ### Browser & Web Testing
 - `jb-browser-testing` — Browser testing workflows and patterns

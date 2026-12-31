@@ -1,11 +1,16 @@
 ---
 name: jb-tooling-audit
-description: Audit repository tooling for slow local checks or builds, inefficient CI, incremental validation gaps, agent setup problems, redundant tools, or migration opportunities.
+description: Find ways to speed up local development or audit repository tooling for slow local checks or builds, inefficient CI, incremental validation gaps, agent setup problems, redundant tools, or migration opportunities.
 ---
 
 # JB Tooling Audit
 
 Name the package or workflow in scope and the outcome to preserve. Read repository instructions, manifests, lockfiles, scripts and CI definitions. Trace the actual commands from entry point to underlying tool.
+
+## Choose a mode
+
+- **Speed** — For `$jb-tooling-audit speed` or broad requests to accelerate local development, follow [Speed audit](references/speed-audit.md) even without reported symptoms.
+- **Diagnostic** — Default for general reviews and specific bottlenecks. Route by evidence below.
 
 ## Route by evidence
 
@@ -18,7 +23,15 @@ Name the package or workflow in scope and the outcome to preserve. Read reposito
 | [Tool upgrades](references/upgrades.md) | Proposed migration, unsupported version or measured tool bottleneck |
 | [Toolchain complexity](references/complexity.md) | Overlapping tools, wrappers, hooks or conflicting configuration |
 
-Run requested analyses and, for general audits, each matching analysis. Suggest adjacent matches on focused requests. Skip the rest. Read only the references you run. Route test quality and isolation concerns to jb-test-audit. Keep module design outside this audit.
+In diagnostic mode, run requested analyses and all matches for general audits. Suggest adjacent matches on focused requests. Skip the rest.
+
+In both modes, read only the references you run. Route test quality and isolation concerns to jb-test-audit. Keep module design outside this audit.
+
+## Preserve test isolation in both modes
+
+Keep setup, actions and assertions visible in each test function, even when setup repeats. Optimize measured setup costs in place. Prefer real dependencies and avoid introducing mocks for speed. Share only demonstrably expensive resources within one test file, with independent per-test state and cleanup. Verify affected cases alone and in parallel where supported.
+
+Keep Vitest file isolation enabled by default. If profiling identifies isolation as a bottleneck, apply the [selective isolation criteria](references/voidzero.md#selective-isolation).
 
 ## Measure and verify
 

@@ -8,7 +8,6 @@ Use the [prompt index](https://perf.voidzero.dev/llms.txt) as a source of experi
 - [vitest-imports](https://perf.voidzero.dev/prompts/vitest-imports.md)
 - [vitest-doctor](https://perf.voidzero.dev/prompts/vitest-doctor.md)
 - [vitest-file-parallelism](https://perf.voidzero.dev/prompts/vitest-file-parallelism.md)
-- [vitest-selective-isolation](https://perf.voidzero.dev/prompts/vitest-selective-isolation.md)
 - [vite-warmup](https://perf.voidzero.dev/prompts/vite-warmup.md)
 - [vite-optimize-deps](https://perf.voidzero.dev/prompts/vite-optimize-deps.md)
 - [rolldown-hook-filters](https://perf.voidzero.dev/prompts/rolldown-hook-filters.md)
@@ -69,3 +68,9 @@ Consult only for explicit bundle, delivery, scaffolding or runtime requests.
 - [perf-kit-page](https://perf.voidzero.dev/prompts/perf-kit-page.md)
 - [perf-kit-server](https://perf.voidzero.dev/prompts/perf-kit-server.md)
 - [perf-kit-worker](https://perf.voidzero.dev/prompts/perf-kit-worker.md)
+
+## Selective isolation
+
+Use [vitest-selective-isolation](https://perf.voidzero.dev/prompts/vitest-selective-isolation.md) only for measured file isolation overhead. Scope `isolate: false` to a dedicated Vitest project with explicit file patterns. Verify that tests and dependencies retain no mutable state across files. Only the runtime and stateless module cache may be reused. Keep test data, fixtures and mutable resources private to each file.
+
+Compare against isolated runs under matching conditions. Keep the exception only if the speedup repeats and affected files pass individually, in parallel and in shuffled order across multiple seeds. Record the seeds. Restore isolation if any check fails or remains unverified.
