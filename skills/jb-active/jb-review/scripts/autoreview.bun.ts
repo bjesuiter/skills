@@ -48,6 +48,12 @@ async function main() {
   const v = parseOptions();
   const people = reviewers(v);
   const git = repository();
+  if (v["list-untracked"]) {
+    if (!["auto", "local", "uncommitted"].includes(v.mode))
+      throw Error("--list-untracked requires a local target");
+    console.log(JSON.stringify(git.inventory(v.path)));
+    return 0;
+  }
   const target = git.target(v.mode, v.base, v.commit, v["dry-run"]);
   console.log("autoreview target: " + target.mode);
   console.log("branch: " + git.branch);
@@ -75,7 +81,10 @@ async function main() {
       ? mkdtempDisposableSync(join(tmpdir(), "jb-review-"))
       : undefined;
   const reviewRoot = snapshot?.path ?? git.repo;
-  const { changed, prompt, page, coverage } = git.bundle(target, extra, v, reviewRoot);
+  const { changed, prompt, page, coverage, omitted } = git.bundle(target, extra, v, reviewRoot);
+  const exclusions = omitted ? omitted + " untracked excluded" : "";
+  if (omitted)
+    console.log("review scope: " + exclusions + ". Use --list-untracked to select new files.");
   if (coverage)
     console.log(`review scope: ${coverage}. Use --path to review related files together.`);
   console.log(`bundle: ${Array.from(prompt).length} chars`);
@@ -114,7 +123,9 @@ async function main() {
     status = 0;
   try {
     report = panel ? await all() : await one(people[0]);
-    const scope = [coverage, v.path.length ? "selected paths only" : ""].filter(Boolean).join(", ");
+    const scope = [coverage, v.path.length ? "selected paths only" : "", exclusions]
+      .filter(Boolean)
+      .join(", ");
     const { overall_correctness, ...details } = report;
     const result = scope
       ? {

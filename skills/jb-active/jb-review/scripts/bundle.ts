@@ -1,4 +1,16 @@
-import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  accessSync,
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readlinkSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep, extname } from "node:path";
 import type { Options } from "./options";
 import { selectPage, splitText } from "./pages";
@@ -79,7 +91,7 @@ export function repository() {
     if (
       mode === "local" ||
       mode === "uncommitted" ||
-      (mode === "auto" && text("status", "--porcelain").trim())
+      (mode === "auto" && text("status", "--porcelain", "--untracked-files=normal").trim())
     )
       return { mode: "local", ref: "" };
     if (mode === "commit") return { mode, ref: pin(commit) };
@@ -130,13 +142,8 @@ export function repository() {
       candidate,
     ]);
   }
-  function bundle(
-    { mode, ref, candidate }: Target,
-    extra: string,
-    options: Pick<Options, "dataset" | "path" | "continue">,
-    reviewRoot: string,
-  ) {
-    const scope = options.path.map((path) => {
+  function normalizePaths(paths: string[]) {
+    return paths.map((path) => {
       if (!path || isAbsolute(path) || path.split("/").includes(".."))
         throw Error("expected a repo-relative --path: " + JSON.stringify(path));
       return (
@@ -146,6 +153,37 @@ export function repository() {
           .join("/") || "."
       );
     });
+  }
+  function untracked(scope: string[]) {
+    const data = run([
+      "--literal-pathspecs",
+      "ls-files",
+      "-z",
+      "--others",
+      "--exclude-standard",
+      "--",
+      ...scope,
+    ]);
+    if (!data.length) return [];
+    const names = data.toString();
+    if (!data.equals(Buffer.from(names)))
+      throw Error("cannot safely select untracked names with invalid UTF-8");
+    return names.slice(0, -1).split("\0");
+  }
+  function inventory(paths: string[]) {
+    return untracked(normalizePaths(paths)).map((path) => {
+      const info = lstatSync(join(repo, path));
+      const type = info.isSymbolicLink() ? "symlink" : info.isFile() ? "file" : "other";
+      return { path, type, bytes: info.size };
+    });
+  }
+  function bundle(
+    { mode, ref, candidate }: Target,
+    extra: string,
+    options: Pick<Options, "dataset" | "path" | "continue">,
+    reviewRoot: string,
+  ) {
+    const scope = normalizePaths(options.path);
     const filter = ["--", ...scope];
     const scoped = (...args: string[]) => text("--literal-pathspecs", ...args, ...filter);
     const target = [mode, ref, candidate, scope.length ? "(selected paths only)" : ""]
@@ -167,6 +205,7 @@ export function repository() {
     const budget = available - datasets.reduce((n, data) => Math.max(n, data.length), 0);
     const parts: string[][] = [];
     function patch(title: string, value: string) {
+      if (!value) return;
       let file = "";
       parts.push(
         splitText(value, budget - 4096, true).map((chunk, index) => {
@@ -177,40 +216,45 @@ export function repository() {
         }),
       );
     }
-    function fileParts(title: string, path: string | Buffer) {
+    function fileParts(title: string, content: string) {
       const limit = Math.min(40000, budget - title.length - 1);
       if (limit < 2) throw Error("file name exceeds review input budget");
-      parts.push(splitText(read(path), limit).map((chunk) => title + "\n" + chunk));
+      parts.push(splitText(content, limit).map((chunk) => title + "\n" + chunk));
     }
     const rawPaths = new Map<string, string>();
     function paths(...args: string[]) {
       const bytes = run([...args, "--"]);
-      const entries: Buffer[] = [];
       let start = 0;
       for (let end = bytes.indexOf(0); end >= 0; end = bytes.indexOf(0, start)) {
         const entry = bytes.subarray(start, end);
         if (entry.length) {
-          entries.push(entry);
           rawPaths.set(entry.toString("hex"), entry.toString());
         }
         start = end + 1;
       }
-      return entries;
     }
     const patchOptions = ["--no-ext-diff", "--no-textconv", "--patch", "--find-renames"];
     function diff(title: string, ...refs: string[]) {
       patch(title, scoped("diff", ...refs, ...patchOptions));
       paths("diff", "-z", "--name-only", "--no-renames", ...refs);
     }
+    let omitted = 0;
     if (mode === "local") {
       diff("# Staged Diff", "--cached");
       diff("# Unstaged Diff");
-      const files = paths("ls-files", "-z", "--others", "--exclude-standard");
-      for (const file of files) {
-        const name = file.toString();
-        if (scope.length && !scope.some((path) => includesPath(path, name))) continue;
-        const path = Buffer.concat([Buffer.from(repo + sep), file]);
-        fileParts("# Untracked Files\n## " + quoted(name), path);
+      const files = untracked(scope);
+      for (const name of files) {
+        if (!scope.includes(name)) {
+          omitted++;
+          continue;
+        }
+        fileParts("# Untracked Files\n## " + quoted(name), readUntracked(repo, name));
+        rawPaths.set(Buffer.from(name).toString("hex"), name);
+      }
+      if (!parts.length) {
+        throw Error(
+          "no selected local changes. Use --list-untracked and repeat --path for each new file.",
+        );
       }
     } else if (mode === "release" && candidate) {
       diff("# Release Diff", ref, candidate);
@@ -246,28 +290,49 @@ export function repository() {
     const coverage = page.total > 1 ? `part ${page.index + 1} of ${page.total} only` : "";
     return {
       changed,
+      omitted,
       page,
       coverage,
       prompt: buildPrompt(
         reviewRoot,
-        [target, coverage].filter(Boolean).join(" "),
+        [target, coverage, omitted ? "unselected new files excluded" : ""]
+          .filter(Boolean)
+          .join(" "),
         page.text,
         extra,
         page.evidence,
       ),
     };
   }
-  return { repo, branch, target, bundle, needsSnapshot, checkout };
+  return { repo, branch, target, inventory, bundle, needsSnapshot, checkout };
 }
 
 function includesPath(path: string, name: string) {
   return path === "." || name === path || name.startsWith(path + "/");
 }
 
-function read(file: string | Buffer) {
+function readUntracked(repo: string, name: string) {
+  const path = join(repo, name);
+  if (!within(realpathSync(dirname(path)), repo)) throw Error("untracked path leaves repository");
+  const info = lstatSync(path);
+  if (info.isSymbolicLink()) return "Symlink → " + JSON.stringify(readlinkSync(path));
+  if (!info.isFile()) throw Error("expected a regular file or symlink: " + JSON.stringify(name));
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
-    const data = readFileSync(file);
-    return data.includes(0) ? "[binary file omitted]" : data.toString();
+    const opened = fstatSync(fd);
+    if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino)
+      throw Error("untracked file changed during selection");
+    return asText(readFileSync(fd));
+  } finally {
+    closeSync(fd);
+  }
+}
+function asText(data: Buffer) {
+  return data.includes(0) ? "[binary file omitted]" : data.toString();
+}
+function read(file: string) {
+  try {
+    return asText(readFileSync(file));
   } catch (e) {
     return `[unreadable: ${String(e)}]`;
   }

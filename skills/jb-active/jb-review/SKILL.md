@@ -15,7 +15,11 @@ description: Review local changes, branches, commits, PRs or all changes since t
 
 For a final release or deployment check, follow [Release review](references/release-review.md) for scope, fixes and reporting. It covers the whole release unless the user narrows the target.
 
-Read repo instructions, Git status and the actual diff. Honor the named target. Otherwise prefer local changes (staged, unstaged and untracked), then the current branch against its PR or integration base. Record the base and head revisions and any local changes in scope. Resolve an empty or ambiguous target before reviewing.
+Read repo instructions and Git status. Honor the named target. Otherwise prefer relevant local edits, then the current branch against its PR or integration base. Pin the revisions and inspect the scoped diff. Resolve an empty or ambiguous target before reviewing.
+
+For local edits, inspect staged and unstaged changes. [List new files](references/independent-review.md#local-selection) by path, type and size first. Select them yourself from the request, your edits and concrete references in the diff. Leave unrelated or sensitive files out. Flag material gaps.
+
+Give all reviewers and specialists the same scope. Read extra context only for a specific question about the change, such as a caller, contract or test. Inspect a symlink with `readlink` when useful. Treat its destination as a separate file requiring its own reason to read.
 
 ## Audit without edits
 

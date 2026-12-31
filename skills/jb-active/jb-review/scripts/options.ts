@@ -15,6 +15,7 @@ const options = {
   mode: { ...string, default: "auto" },
   base: string,
   path: repeat,
+  "list-untracked": flag,
   continue: string,
   commit: { ...string, default: "HEAD" },
   engine: string,
@@ -123,7 +124,7 @@ export function reviewers(v: Options): Reviewer[] {
 }
 const help = `
 usage: autoreview [-h] [--mode {auto,local,uncommitted,branch,commit,release}]
-                  [--base BASE] [--commit COMMIT] [--path PATH] [--continue TOKEN]
+                  [--base BASE] [--commit COMMIT] [--path PATH] [--list-untracked] [--continue TOKEN]
                   [--engine {codex,claude,droid,copilot}]
                   [--reviewers REVIEWERS] [--panel] [--model MODEL]
                   [--thinking THINKING] [--allow-partial-panel]
@@ -148,7 +149,10 @@ options:
   --commit COMMIT       Single commit or release candidate (default HEAD).
                         Release compares the two trees directly.
   --path PATH           Limit to a literal repo-relative file or directory.
-                        Repeat for related paths. Each run covers only its group.
+                        New untracked files require exact paths, even under a
+                        selected directory. Use --path . to keep all tracked edits.
+  --list-untracked      List local candidates as JSON (path, type, bytes) and exit.
+                        Honors --path. Reads no file contents or link targets.
   --continue TOKEN      Review the next part of the same input. Repeat with
                         each new token for the rest. Partial reviews exit 3.
   --engine {codex,claude,droid,copilot}

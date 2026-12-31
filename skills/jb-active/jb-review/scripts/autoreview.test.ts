@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { chmodSync, existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { planted, setup } from "./test-support";
 
@@ -77,10 +77,86 @@ test("merge commit lists all resolutions", () => {
   f.commit();
   for (const name of ["a.js", umlaut]) f.kept(name, name, "--mode", "commit");
 });
-test("untracked file contents reach the engine", () => {
+test("local inventory reports only metadata and never starts a reviewer", () => {
+  const f = fixture();
+  f.write("note", "personal");
+  f.write("ignored.txt", "secret");
+  f.write(".gitignore", "ignored.txt");
+  f.git("add", ".gitignore");
+  symlinkSync("../hidden", join(f.repo, "link"));
+  const r = f.cli("--list-untracked", "--prompt-file", "missing", "--dataset", ".");
+  expect(r.code, r.err).toBe(0);
+  expect(JSON.parse(r.out)).toEqual([
+    { path: "link", type: "symlink", bytes: 9 },
+    { path: "note", type: "file", bytes: 8 },
+  ]);
+  expect(JSON.parse(f.cli("--list-untracked", "--path", "note").out)).toEqual([
+    { path: "note", type: "file", bytes: 8 },
+  ]);
+  expect(f.cli("--mode", "branch", "--list-untracked").code).toBe(1);
+  expect(existsSync(join(f.root, "codex.prompt"))).toBeFalse();
+});
+
+test("untracked-only auto mode needs a selection before starting a review", () => {
+  const f = fixture();
+  f.write("notes", "private");
+  f.git("config", "status.showUntrackedFiles", "no");
+  for (const args of [[], ["--mode", "uncommitted"], ["--path", "."]]) {
+    const r = f.cli(...args);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("--list-untracked");
+  }
+  expect(existsSync(join(f.root, "codex.prompt"))).toBeFalse();
+});
+
+test("only exact untracked selections enter the prompt, including under a selected directory", () => {
+  const f = fixture();
+  mkdirSync(join(f.repo, "src"));
+  f.write("src/app.js", "before");
+  f.commit();
+  f.write("src/app.js", "tracked-marker");
+  f.write("src/new.js", "new-marker");
+  f.write("src/personal.txt", "private-marker");
+  for (const args of [[], ["--path", "src"], ["--path", ".", "--path", "src/new.js"]]) {
+    const r = f.cli("--panel", "--json-output", join(f.root, "result"), ...args);
+    expect(r.code, r.err).toBe(0);
+    expect(f.prompt()).toBe(f.read("codex.prompt"));
+    expect(f.prompt()).toContain("tracked-marker");
+    expect(f.prompt().includes("new-marker")).toBe(args.includes("src/new.js"));
+    expect(f.prompt()).not.toContain("private-marker");
+    expect(f.prompt()).not.toContain("personal.txt");
+    expect(JSON.parse(f.read("result")).scope_correctness).toBe("reviewed scope is correct");
+  }
+  expect(f.review("src/personal.txt").err).toContain("ignored out-of-scope");
+});
+
+test("selected links show the raw destination even if missing, without loading its contents", () => {
+  const f = fixture();
+  writeFileSync(join(f.root, "outside"), "outside-secret");
+  for (const dest of ["../outside", "base.js", "missing"]) {
+    symlinkSync(dest, join(f.repo, "link"));
+    f.kept("link", "link", "--path", "link");
+    expect(f.prompt()).toContain("Symlink → " + JSON.stringify(dest));
+    expect(f.prompt()).not.toContain("outside-secret");
+    unlinkSync(join(f.repo, "link"));
+  }
+});
+
+test("a local review never sends unselected link names or destinations", () => {
+  const f = fixture();
+  f.write("base.js", "changed");
+  symlinkSync("../private-target", join(f.repo, "local-link"));
+  const result = f.cli("--mode", "local");
+  expect(result.code, result.err).toBe(0);
+  expect(result.out).toContain("1 untracked excluded");
+  expect(f.read("codex.prompt")).not.toContain("local-link");
+  expect(f.read("codex.prompt")).not.toContain("private-target");
+});
+
+test("selected untracked file contents reach the engine", () => {
   const f = fixture();
   f.write(umlaut, "untracked-marker\n");
-  f.kept(umlaut);
+  f.kept(umlaut, umlaut, "--path", umlaut);
   expect(f.prompt().split("# Untracked Files").at(-1)?.trim()).toBe(
     `## ${umlaut}\nuntracked-marker`,
   );
@@ -95,7 +171,7 @@ test("raw, trimmed, git-quoted and relative paths", () => {
     ["plain.js", "./plain.js"],
   ]) {
     f.write(name, "special-marker\n");
-    f.kept(name, reported);
+    f.kept(name, reported, "--path", name);
     expect(f.prompt()).toContain("special-marker");
     unlinkSync(join(f.repo, name));
   }
@@ -116,6 +192,7 @@ test("invalid UTF-8 in the index", () => {
 test("ignores unchanged files and corrects verdict", () => {
   const f = fixture();
   f.write("plain.js");
+  f.git("add", "plain.js");
   const r = f.review("base.js");
   expect(r.code).toBe(0);
   expect(r.err).toContain("ignored out-of-scope finding 0: Planted defect (base.js:1)");
@@ -124,6 +201,7 @@ test("ignores unchanged files and corrects verdict", () => {
 test("rejects paths outside the repository", () => {
   const f = fixture();
   f.write("plain.js");
+  f.git("add", "plain.js");
   for (const path of ["/plain.js", "./../plain.js"]) {
     const r = f.review(path);
     expect(r.code).toBe(1);
@@ -236,7 +314,7 @@ function continuation(output: string) {
 test("continuations preserve long Unicode lines, report findings and reject stale inputs", () => {
   const f = fixture();
   f.write("note", "a".repeat(39999) + "🙂" + "b".repeat(40000) + "end-marker");
-  const args = ["--json-output", join(f.root, "result")];
+  const args = ["--path", "note", "--json-output", join(f.root, "result")];
   const first = f.cli(...args);
   const cursor = continuation(first.out);
   expect(first.code).toBe(3);
@@ -250,9 +328,9 @@ test("continuations preserve long Unicode lines, report findings and reject stal
   expect(third.out).toContain("Planted defect");
   expect(third.out).not.toContain("--continue");
   expect(f.prompt()).toContain("end-marker");
-  expect(JSON.parse(f.read("result")).scope).toBe("part 3 of 3 only");
+  expect(JSON.parse(f.read("result")).scope).toBe("part 3 of 3 only, selected paths only");
   f.write("note", "a".repeat(90000));
-  const stale = f.cli("--continue", cursor);
+  const stale = f.cli(...args, "--continue", cursor);
   expect(stale.code).toBe(1);
   expect(stale.err).toContain("review input changed");
   expect(f.read("codex.prompt")).toContain("🙂");
@@ -283,10 +361,11 @@ test("one oversized file keeps its path and every changed line across a panel re
 test("many small files share one input budget and partial reports never certify the patch", () => {
   const f = fixture();
   for (let i = 0; i < 10; i++) f.write("file-" + i, "x".repeat(39000) + "marker-" + i);
+  const selected = Array.from({ length: 10 }, (_, i) => ["--path", "file-" + i]).flat();
   const seen: string[] = [];
   let args: string[] = [];
   for (let i = 0; i < 10; i++) {
-    const r = f.cli("--json-output", join(f.root, "result"), ...args);
+    const r = f.cli("--json-output", join(f.root, "result"), ...selected, ...args);
     expect(r.code, r.err).toBe(3);
     const prompt = f.read("codex.prompt");
     expect(prompt.length).toBeLessThanOrEqual(180000);

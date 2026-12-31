@@ -84,7 +84,8 @@ export function buildPrompt(
         - Do not modify files.
         - Do not invoke nested reviewers or review tools.
         - Forbidden nested review commands include: codex review, autoreview, claude review, oracle review.
-        - You may use read-only tools and web search to inspect files, dependency contracts, upstream docs, current behavior, and security implications.
+        - Use read-only tools or web search only to answer a concrete question about the supplied change. Trace relevant callers, contracts and tests. Leave unselected untracked files and secrets alone.
+        - Inspect symlinks with readlink when relevant. A link does not authorize reading its destination. Use only independently in-scope files for context.
         - Shell commands, if available, must be read-only inspection commands. Do not run tests, formatters, package installs, generators, network mutation commands, git mutation commands, or commands that write files.
         - Report only actionable defects introduced or exposed by this change.
         - Prefer high-signal findings over style feedback.
