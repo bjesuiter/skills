@@ -1,103 +1,25 @@
 ---
 name: jb-docs-scraper
-description: Use when scraping docs websites into local markdown files, crawling docs, or building AI-readable docs context.
+description: Use when crawling documentation websites into local Markdown for offline reading or agent context.
 ---
 
-# Documentation Scraper
+# Documentation scraper
 
-Scrape any documentation website into local markdown files. Uses `crawl4ai` for async web crawling.
+Run from the target project. Set `script` to this skill’s [Bun entry point](references/scrape-docs.bun.ts). Start at the documentation section root so sibling articles are in scope.
 
-## Quick Start
-
-```bash
-# Scrape any documentation URL
-uv run --with crawl4ai python ./references/scrape_docs.py <URL>
-
-# Examples
-uv run --with crawl4ai python ./references/scrape_docs.py https://mediasoup.org/documentation/v3/
-uv run --with crawl4ai python ./references/scrape_docs.py https://docs.rombo.co/tailwind
+```sh
+bun "$script" https://mediasoup.org/documentation/v3/ --max-pages 10
 ```
 
-Output goes to `./docs/<auto-detected-name>/` by default.
+Use Bun and Firecrawl Local (`cargo install --locked firecrawl-local@0.1.1`). The scraper starts a temporary loopback API with Firecrawl Cloud disabled. Install Chrome or Chromium for automatic rendering. Use `--browser never` for HTTP only.
 
-## Prerequisites (First Time Only)
+Check the saved index, a code example and the expected subpages. Firecrawl’s default `auto` can miss JavaScript additions even on a successful run. If content is missing or the user requests forced rendering, rerun with the independent Playwright fallback.
 
-```bash
-uv run --with crawl4ai playwright install
+```sh
+bunx --bun playwright@1.66.1 install chromium --only-shell
+bun "$script" https://mediasoup.org/documentation/v3/ --browser full
 ```
 
-## Usage
+The first command installs the browser once. Full mode loads pinned dependencies through Bun, reuses Chromium for the crawl and waits 1500 ms after each page loads. Increase `--wait-ms` for slower pages. Report any remaining gaps.
 
-```bash
-uv run --with crawl4ai python ./references/scrape_docs.py <URL> [OPTIONS]
-```
-
-### Options
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `-o, --output PATH` | Output directory | `./docs/<auto-detected-name>` |
-| `--max-depth N` | Maximum link depth | `6` |
-| `--max-pages N` | Maximum pages to scrape | `500` |
-| `--url-pattern PATTERN` | URL filter (glob) | Auto-detected |
-| `-q, --quiet` | Suppress verbose output | `False` |
-
-### Examples
-
-```bash
-# Basic - scrape to ./docs/documentation_v3/
-uv run --with crawl4ai python ./references/scrape_docs.py \
-  https://mediasoup.org/documentation/v3/
-
-# Custom output directory
-uv run --with crawl4ai python ./references/scrape_docs.py \
-  https://docs.rombo.co/tailwind \
-  --output ./my-tailwind-docs
-
-# Limit crawl scope
-uv run --with crawl4ai python ./references/scrape_docs.py \
-  https://tanstack.com/start/latest/docs/framework/react/overview \
-  --max-pages 50 \
-  --max-depth 3
-
-# Custom URL pattern filter
-uv run --with crawl4ai python ./references/scrape_docs.py \
-  https://example.com/docs/api/v2/ \
-  --url-pattern "*api/v2/*"
-```
-
-## How It Works
-
-1. **Auto-detects** domain and URL pattern from the input URL
-2. **Crawls** using BFS (breadth-first search) strategy
-3. **Filters** to stay within the documentation section
-4. **Converts** pages to clean markdown
-5. **Saves** with directory structure mirroring the URL paths
-
-## Output Structure
-
-```
-docs/<name>/
-  index.md           # Root page
-  getting-started.md
-  api/
-    overview.md
-    client.md
-  guides/
-    installation.md
-```
-
-## Troubleshooting
-
-| Issue | Solution |
-|-------|----------|
-| `Playwright browser binaries are missing` | Run `uv run --with crawl4ai playwright install` |
-| Empty output | Check if URL pattern matches actual doc URLs. Try `--url-pattern` |
-| Missing pages | Increase `--max-depth` or `--max-pages` |
-| Wrong pages scraped | Use stricter `--url-pattern` |
-
-## Tips
-
-1. **Test first** - Use `--max-pages 10` to verify config before full crawl
-2. **Check output name** - Script auto-detects from URL path segments
-3. **Rerun safe** - Files are overwritten, duplicates skipped
+Use `--help` for filters and limits. Output mirrors URL paths under `docs/<name>/`. Reruns overwrite matching files and leave older unmatched files in place. Use a fresh `-o` directory for an exact snapshot.
