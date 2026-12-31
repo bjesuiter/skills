@@ -1,6 +1,6 @@
 # Stop hook setup
 
-Install the skill with the Skills CLI for Claude Code, Codex, or both. The Stop hook requires Python 3 via `uv`. To enable it, merge the following entry into `hooks.Stop` in the appropriate file. Keep existing settings and register the guard once per agent.
+Install the skill with the Skills CLI for Claude Code, Codex, or both. The Stop hook requires `bun` on the agent’s PATH. For an existing installation, replace the old `uv run` command with the Bun command below. To enable it, merge the following entry into `hooks.Stop` in the appropriate file. Keep existing settings and register the guard once per agent.
 
 | Agent | Project settings | User settings |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Install the skill with the Skills CLI for Claude Code, Codex, or both. The Stop 
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-project python '/absolute/path/to/overnight-mode/scripts/stop_guard.py'"
+            "command": "bun --config='/absolute/path/to/overnight-mode/scripts/bunfig.toml' --no-env-file '/absolute/path/to/overnight-mode/scripts/stop_guard.bun.ts'"
           }
         ]
       }
@@ -24,7 +24,7 @@ Install the skill with the Skills CLI for Claude Code, Codex, or both. The Stop 
 }
 ```
 
-Use the absolute path to the installed script. For a shared project config, put a copy of the script in the repo and use a project-root-relative command. Claude Code exposes `CLAUDE_PROJECT_DIR`. In a Git checkout, Codex can resolve the root with `git rev-parse --show-toplevel`. If Codex already defines hooks in `config.toml`, add the entry there to keep one source at that scope.
+Use absolute paths to both installed files. For a shared project config, put copies of both files in the repo and use a project-root-relative command. Claude Code exposes `CLAUDE_PROJECT_DIR`. In a Git checkout, Codex can resolve the root with `git rev-parse --show-toplevel`. If Codex already defines hooks in `config.toml`, add the entry there to keep one source at that scope.
 
 In Codex, review and trust the hook through `/hooks`. Project settings also require a trusted project. In Claude Code, open `/hooks` to verify the Stop entry. Restart existing sessions if they have not loaded the change.
 
