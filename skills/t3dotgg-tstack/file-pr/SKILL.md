@@ -33,10 +33,13 @@ GOOD
 
 > ✅ My "new worktree" default was ignored when starting new threads on existing worktrees. Super unintuitive. Now your preferences always apply.
 
-End the description with the public model name and harness that made the
-changes, for example `Created with <model> in <harness>.` Include subagent
-models that wrote part of the change. Use the model name the harness reports.
-If model identity is unavailable, name the harness without guessing a model.
+Add a short Verification section with what you checked and the observed result.
+If you ran temporary tests and deliberately kept none, include `Tests kept: none`.
+
+End with `Created with <model> in <harness>.` Include subagent models that
+wrote part of the change. Verify each model's public display name against the
+harness, runtime info, or model catalog. If you can't verify a public name,
+credit only the harness for that contribution.
 
 Before submission, check the title, description, quotes, and attachments for
 secrets and private details.
