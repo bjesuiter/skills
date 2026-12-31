@@ -69,8 +69,8 @@ against the candidate.
    In T3 Code, link each created or updated PR with its full URL using
    `link_pull_request` or `link_pull_requests` immediately after publication.
    Open the PR ready for review, or mark an existing draft ready after initial
-   verification and resolution of requested changes. Respect an explicit
-   request to keep it in draft. In handoff mode, report the draft and
+   verification. During handoff revisions, follow the calling skill’s marker
+   rules instead. Respect explicit draft requests. In handoff mode, report the draft and
    outstanding checks or reviews.
    In merge mode, use the blocker procedure before changing the requested
    draft status. For a draft handoff, verify the live head, base, and draft

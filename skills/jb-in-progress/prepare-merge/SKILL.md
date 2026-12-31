@@ -26,11 +26,11 @@ or API. Verify both are off after making changes. If you
 cannot establish or enforce that state, stop and report the blocker. Report
 any settings or enrollment you changed.
 
-When the user requests changes to an open PR, mark it draft and prefix its
-title with `WIP:` before editing. Answer clarification questions without
+When the user requests changes to an open PR, record its draft and
+`WIP:` status, then add any missing markers before editing. Answer clarification questions without
 changing PR status. Keep both markers until the fixes are verified and
-pushed. Then remove the markers you added,
-respect any draft request and rerun the live gate.
+pushed. Remove only the markers you added and rerun the live gate.
+Preserve any pre-existing draft or `WIP:` status unless asked to clear it.
 
 After the final live check, unwatch the PR in T3 Code before handing it back
 or asking the user for a decision. Report the PR URL, verified head and base,
@@ -44,7 +44,7 @@ actual GitHub state:
 - **Blocked** when anything else prevents readiness. State what you tried and
   what remains.
 - **Already merged** if GitHub reports that someone else merged it.
-- **Draft handoff** when the user asked to keep the PR in draft. Report the
+- **Draft handoff** when preserving a draft. Report the
   verification performed and the live checks or reviews still pending.
 
 Adapted from Theo Browne's [full-stop](https://github.com/t3dotgg/tstack) under
