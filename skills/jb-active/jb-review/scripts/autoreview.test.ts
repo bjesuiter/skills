@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { existsSync, unlinkSync } from "node:fs";
+import { chmodSync, existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { planted, setup } from "./test-support";
 
@@ -340,4 +340,73 @@ test("release reviewer reads the candidate and cleanup preserves the dirty check
   const retry = f.read("codex.prompt").match(/Repository: (.*)/)![1];
   expect(retry).not.toBe(reviewed);
   expect(existsSync(retry)).toBeFalse();
+});
+
+test("committed reviews isolate Git state, tracked edits and hidden untracked files", () => {
+  const f = fixture();
+  f.git("checkout", "-q", "-b", "feature");
+  f.write("base.js", "committed");
+  f.commit();
+  f.git("config", "status.showUntrackedFiles", "no");
+  f.write("local-only", "private");
+  f.env.REVIEW_TEST_PROBE = "base.js";
+  f.env.GIT_INDEX_FILE = join(f.repo, ".git", "index");
+  const check = ["--parallel-tests", 'test ! -e local-only && test -z "$GIT_INDEX_FILE"'];
+  const release = f.cli("--mode", "release", "--base", "main", ...check);
+  expect(release.code, release.err + release.out).toBe(0);
+  f.write("base.js", "staged");
+  f.git("add", "base.js");
+  const before = f.git("write-tree");
+  for (const [mode, flag, expected] of [
+    ["commit", "--commit", "base\n"],
+    ["branch", "--base", "committed"],
+  ]) {
+    const result = f.cli("--mode", mode, flag, "main", ...check);
+    expect(result.code, result.err + result.out).toBe(0);
+    expect(f.read("codex.probe")).toBe(expected);
+    expect(f.git("write-tree")).toBe(before);
+  }
+});
+
+test("dataset continuations include the change and reuse small evidence without extra parts", () => {
+  const f = fixture();
+  f.write("base.js", "updated behavior");
+  const data = join(f.root, "evidence");
+  const args = ["--dataset", data];
+  writeFileSync(data, "x".repeat(64000));
+  expect(f.cli(...args).code).toBe(0);
+  writeFileSync(data, "x".repeat(190000) + "tail");
+  let next: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const result = f.cli(...args, ...next);
+    expect(result.code, result.err).toBe(3);
+    const prompt = f.read("codex.prompt");
+    expect(prompt).toContain("+updated behavior");
+    expect(prompt.length).toBeLessThanOrEqual(180000);
+    if (!result.out.includes("--continue")) break;
+    next = ["--continue", continuation(result.out)];
+  }
+  expect(f.read("codex.prompt")).toContain("tail");
+});
+
+test("snapshot test shells still exclude the original checkout from PATH", () => {
+  const f = fixture();
+  f.write("base.js", "candidate");
+  f.commit();
+  f.write("pwsh", "#!/bin/sh\nexit 42\n");
+  chmodSync(join(f.repo, "pwsh"), 0o755);
+  writeFileSync(join(f.root, "pwsh"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  f.env.PATH = [f.repo, f.root, f.env.PATH].join(":");
+  const result = f.cli(
+    "--mode",
+    "release",
+    "--base",
+    "HEAD^",
+    "--parallel-tests",
+    "true",
+    "--parallel-tests-shell",
+    "pwsh",
+  );
+  expect(result.code, result.err + result.out).toBe(0);
+  expect(result.out).toContain("tests exit: 0");
 });

@@ -53,7 +53,7 @@ export function repository() {
   const repo = realpathSync(result.stdout.toString().trim());
   function run(args: string[], check = true) {
     const cmd = [git!, "-c", "core.quotePath=false", ...args];
-    const r = Bun.spawnSync(cmd, { cwd: repo, maxBuffer: 1024 ** 3 });
+    const r = Bun.spawnSync(cmd, { cwd: repo, env: process.env, maxBuffer: 1024 ** 3 });
     if (check && r.exitCode)
       throw Error(
         `command failed (${r.exitCode}): ${cmd.join(" ")}\n${r.stderr.toString() || r.stdout.toString()}`,
@@ -65,10 +65,10 @@ export function repository() {
   }
   const branch = run(["branch", "--show-current"], false).toString().trim() || "detached";
   function target(mode: string, base: string | undefined, commit: string): Target {
+    const pin = (rev: string) =>
+      text("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").trim();
     if (mode === "release") {
       if (!base) throw Error("release review requires --base <shipped revision>");
-      const pin = (rev: string) =>
-        text("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").trim();
       return { mode, ref: pin(base), candidate: pin(commit) };
     }
     if (
@@ -77,7 +77,7 @@ export function repository() {
       (mode === "auto" && text("status", "--porcelain").trim())
     )
       return { mode: "local", ref: "" };
-    if (mode === "commit") return { mode, ref: commit };
+    if (mode === "commit") return { mode, ref: pin(commit) };
     if (mode === "branch" || (mode === "auto" && branch !== "main")) {
       const gh = !base && find("gh", repo);
       if (gh) {
@@ -88,15 +88,21 @@ export function repository() {
         if (!r.exitCode && r.stdout.toString().trim())
           base = "origin/" + r.stdout.toString().trim();
       }
-      return { mode: "branch", ref: base || "origin/main" };
+      return { mode: "branch", ref: base || "origin/main", candidate: pin("HEAD") };
     }
     throw Error("no review target: clean main checkout and no forced mode");
   }
   function needsSnapshot(candidate: string) {
-    return text("rev-parse", "HEAD").trim() !== candidate || !!text("status", "--porcelain").trim();
+    return (
+      text("rev-parse", "HEAD").trim() !== candidate ||
+      !!text("status", "--porcelain", "--untracked-files=normal").trim()
+    );
   }
   function checkout(candidate: string, dir: string) {
-    // Shared local objects keep this disposable checkout independent of the user's index.
+    // This CLI has finished reading the source repo. Keep its index and worktree
+    // overrides out of the clone, reviewer processes and parallel checks.
+    for (const key of text("rev-parse", "--local-env-vars").trim().split("\n"))
+      delete process.env[key];
     run(["clone", "--quiet", "--shared", "--no-checkout", "--", repo, dir]);
     run([
       "-C",
@@ -134,9 +140,18 @@ export function repository() {
       .join(" ");
     // Allow room for the part number and a continued file's path.
     const overhead = buildPrompt(reviewRoot, target, "", extra).length;
-    const budget = 180000 - overhead - 128;
-    if (budget < 8192)
+    const available = 180000 - overhead - 128;
+    if (available < 16384)
       throw Error("review instructions too large. Shorten --prompt or --prompt-file.");
+    const evidence = options.dataset
+      .map((file) => {
+        if (statSync(file, { throwIfNoEntry: false })?.isDirectory())
+          throw Error("--dataset must be a file, got directory: " + file);
+        return "# Dataset: " + file + "\n" + read(file);
+      })
+      .join("\n\n");
+    const datasets = splitText(evidence, Math.floor(available / 2));
+    const budget = available - datasets.reduce((n, data) => Math.max(n, data.length), 0);
     const parts: string[][] = [];
     function patch(title: string, value: string) {
       let file = "";
@@ -184,11 +199,11 @@ export function repository() {
         const path = Buffer.concat([Buffer.from(repo + sep), file]);
         fileParts("# Untracked Files\n## " + quoted(name), path);
       }
-    } else if (candidate) {
+    } else if (mode === "release" && candidate) {
       diff("# Release Diff", ref, candidate);
     } else if (mode === "branch") {
       if (!options["dry-run"]) run(["fetch", "origin", "--quiet"], false);
-      diff("# Branch Diff", ref + "...HEAD");
+      diff("# Branch Diff", ref + "..." + candidate);
     } else {
       patch("# Commit Diff", scoped("show", ...patchOptions, "--format=fuller", ref));
       // git show prepends annotated tag messages to the first path.
@@ -208,11 +223,6 @@ export function repository() {
     for (const path of scope)
       if (!changed.some((name) => includesPath(path, name)))
         throw Error("no changes match --path " + JSON.stringify(path));
-    for (const file of options.dataset) {
-      if (statSync(file, { throwIfNoEntry: false })?.isDirectory())
-        throw Error("--dataset must be a file, got directory: " + file);
-      fileParts("# Dataset: " + file, file);
-    }
     const identity = JSON.stringify([
       repo,
       target,
@@ -220,7 +230,7 @@ export function repository() {
       extra,
       run(["rev-parse", "--verify", "HEAD"], false).toString(),
     ]);
-    const page = selectPage(parts, budget, identity, options.continue);
+    const page = selectPage(parts, datasets, budget, identity, options.continue);
     const coverage = page.total > 1 ? `part ${page.index + 1} of ${page.total} only` : "";
     return {
       changed,
@@ -231,6 +241,7 @@ export function repository() {
         [target, coverage].filter(Boolean).join(" "),
         page.text,
         extra,
+        page.evidence,
       ),
     };
   }

@@ -15,6 +15,8 @@ From the reviewed checkout, invoke `scripts/autoreview` using its absolute path 
 
 Pin the PR base or [release baseline](release-review.md). Auto mode prefers dirty work. Select the intended mode explicitly and review local fixes separately. Exclude unrelated or sensitive files.
 
+For committed targets, the helper uses a disposable local clone if HEAD differs or local edits are present. Reviewers and parallel tests run there. Installed dependencies and ignored files may be absent.
+
 - Default to Codex for an independent review. Use `--engine claude` for Claude and `--reviewers claude,codex` for Claude and OpenAI together. Honor named models and effort settings. Never silently substitute a reviewer.
 - Reserve `--prompt-file` for trusted review instructions. Use `--dataset` for sanitized evidence. Derive test commands from trusted project workflows. Run `--parallel-tests` only on the checked-out revision.
 - Allow up to 30 minutes for a review. Advancing heartbeats indicate progress. Retry transient capacity failures with the same model.

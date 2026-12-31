@@ -10,6 +10,7 @@ import { extract, merge, render, validate, type Report } from "./report";
 function tests(
   command: string,
   repo: string,
+  sourceRepo: string,
   shell = process.env.AUTOREVIEW_PARALLEL_TESTS_SHELL ?? "default",
 ) {
   console.log("tests: " + command);
@@ -21,14 +22,18 @@ function tests(
         : ["/bin/sh", "-c", command];
   else if (shell === "powershell" || shell === "pwsh")
     cmd = [
-      executable(shell, repo),
+      executable(shell, sourceRepo),
       "-NoProfile",
       ...(shell === "powershell" ? ["-ExecutionPolicy", "Bypass"] : []),
       "-Command",
       command,
     ];
   else throw Error("invalid --parallel-tests-shell/AUTOREVIEW_PARALLEL_TESTS_SHELL: " + shell);
-  const proc = Bun.spawn(cmd, { cwd: repo, stdio: ["inherit", "inherit", "inherit"] });
+  const proc = Bun.spawn(cmd, {
+    cwd: repo,
+    env: process.env,
+    stdio: ["inherit", "inherit", "inherit"],
+  });
   const start = performance.now();
   return async () => {
     const code = await proc.exited;
@@ -64,17 +69,18 @@ async function main() {
     ...v.prompt,
     ...v["prompt-file"].map((file) => readFileSync(file, "utf8").replace(/\r\n?/g, "\n")),
   ].join("\n\n");
+  const revision = target.mode === "commit" ? target.ref : target.candidate;
   using snapshot =
-    target.candidate && !v["dry-run"] && git.needsSnapshot(target.candidate)
+    revision && !v["dry-run"] && git.needsSnapshot(revision)
       ? mkdtempDisposableSync(join(tmpdir(), "jb-review-"))
       : undefined;
-  if (snapshot && target.candidate) git.checkout(target.candidate, snapshot.path);
   const reviewRoot = snapshot?.path ?? git.repo;
   const { changed, prompt, page, coverage } = git.bundle(target, extra, v, reviewRoot);
   if (coverage)
     console.log(`review scope: ${coverage}. Use --path to review related files together.`);
   console.log(`bundle: ${Array.from(prompt).length} chars`);
   if (v["dry-run"]) return 0;
+  if (snapshot && revision) git.checkout(revision, snapshot.path);
   const required = v["require-finding"];
   async function one(p: Reviewer) {
     return validate(
@@ -102,7 +108,7 @@ async function main() {
     return validate(merge(reports), changed, required);
   }
   const finish = v["parallel-tests"]
-    ? tests(v["parallel-tests"], reviewRoot, v["parallel-tests-shell"])
+    ? tests(v["parallel-tests"], reviewRoot, git.repo, v["parallel-tests-shell"])
     : undefined;
   let report: Report,
     status = 0;

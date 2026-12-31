@@ -27,6 +27,7 @@ export function splitText(value: string, limit: number, patch = false) {
 // A section's continuation starts a fresh page. Small sections share space.
 export function selectPage(
   sections: string[][],
+  datasets: string[],
   budget: number,
   identity: string,
   cursor?: string,
@@ -43,10 +44,12 @@ export function selectPage(
       else pages[last] += (pages[last] ? "\n\n" : "") + chunk;
     }
   }
-  const total = pages.length;
-  if (total === 1 && cursor === undefined) return { index: 0, total, text: pages[0] };
+  // Every reviewer gets code alongside the evidence, even if one spans more pages.
+  const total = Math.max(pages.length, datasets.length);
+  if (total === 1 && cursor === undefined)
+    return { index: 0, total, text: pages[0], evidence: datasets[0] };
   const hash = createHash("sha256").update(identity);
-  for (const text of pages) hash.update(text.length + ":").update(text);
+  for (const text of [...pages, ...datasets]) hash.update(text.length + ":").update(text);
   const id = hash.digest("hex");
   const index = cursor === undefined ? 0 : Number(cursor.split(".")[0]) - 1;
   if (
@@ -55,5 +58,11 @@ export function selectPage(
   )
     throw Error("invalid continuation or review input changed. Restart the review.");
   const next = index + 1 < total ? `${index + 2}.${id}` : undefined;
-  return { index, total, next, text: pages[index] };
+  return {
+    index,
+    total,
+    next,
+    text: pages[index % pages.length],
+    evidence: datasets[index % datasets.length],
+  };
 }

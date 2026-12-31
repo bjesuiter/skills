@@ -67,7 +67,13 @@ export const schema = {
     },
   },
 };
-export function buildPrompt(repo: string, targetLine: string, bundle: string, extraPrompt: string) {
+export function buildPrompt(
+  repo: string,
+  targetLine: string,
+  bundle: string,
+  extraPrompt: string,
+  evidence = "",
+) {
   return `You are a senior code reviewer. Review the provided git change bundle only.
 
         Hard rules:
@@ -92,6 +98,8 @@ export function buildPrompt(repo: string, targetLine: string, bundle: string, ex
         Repository: ${repo}
 
         ${extraPrompt}
+
+        ${evidence}
 
         # Change Bundle
         ${bundle}`

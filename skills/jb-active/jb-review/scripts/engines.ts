@@ -85,6 +85,7 @@ export async function run(
 ) {
   const start = performance.now();
   const proc = Bun.spawn(cmd, {
+    env: process.env,
     cwd,
     stdin: input === undefined ? "inherit" : Buffer.from(input),
     stdout: "pipe",
