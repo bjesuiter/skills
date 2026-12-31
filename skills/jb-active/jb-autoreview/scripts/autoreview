@@ -387,10 +387,10 @@ def local_bundle(repo: Path) -> str:
         git(repo, "status", "--short"),
         "# Staged Diff",
         git(repo, "diff", "--cached", "--stat"),
-        bounded(git(repo, "diff", "--cached", "--patch", "--find-renames")),
+        bounded(git(repo, "diff", "--cached", "--no-ext-diff", "--patch", "--find-renames")),
         "# Unstaged Diff",
         git(repo, "diff", "--stat"),
-        bounded(git(repo, "diff", "--patch", "--find-renames")),
+        bounded(git(repo, "diff", "--no-ext-diff", "--patch", "--find-renames")),
     ]
     untracked = git_paths(repo, "ls-files", "-z", "--others", "--exclude-standard")
     if untracked:
@@ -408,7 +408,7 @@ def branch_bundle(repo: Path, base_ref: str) -> str:
             "# Branch Diff",
             f"base: {base_ref}",
             git(repo, "diff", "--stat", f"{base_ref}...HEAD"),
-            bounded(git(repo, "diff", "--patch", "--find-renames", f"{base_ref}...HEAD")),
+            bounded(git(repo, "diff", "--no-ext-diff", "--patch", "--find-renames", f"{base_ref}...HEAD")),
         ]
     )
 
