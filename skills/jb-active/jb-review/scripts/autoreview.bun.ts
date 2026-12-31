@@ -48,7 +48,7 @@ async function main() {
   const v = parseOptions();
   const people = reviewers(v);
   const git = repository();
-  const target = git.target(v.mode, v.base, v.commit);
+  const target = git.target(v.mode, v.base, v.commit, v["dry-run"]);
   console.log("autoreview target: " + target.mode);
   console.log("branch: " + git.branch);
   const panel = people.length > 1;

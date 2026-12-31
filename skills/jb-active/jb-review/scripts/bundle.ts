@@ -51,9 +51,14 @@ export function repository() {
   const result = Bun.spawnSync([git, "rev-parse", "--show-toplevel"]);
   if (result.exitCode) throw Error("autoreview must run inside a git repository");
   const repo = realpathSync(result.stdout.toString().trim());
-  function run(args: string[], check = true) {
+  function run(args: string[], check = true, stdin?: Buffer) {
     const cmd = [git!, "-c", "core.quotePath=false", ...args];
-    const r = Bun.spawnSync(cmd, { cwd: repo, env: process.env, maxBuffer: 1024 ** 3 });
+    const r = Bun.spawnSync(cmd, {
+      cwd: repo,
+      stdin: stdin ?? "ignore",
+      env: process.env,
+      maxBuffer: 1024 ** 3,
+    });
     if (check && r.exitCode)
       throw Error(
         `command failed (${r.exitCode}): ${cmd.join(" ")}\n${r.stderr.toString() || r.stdout.toString()}`,
@@ -64,7 +69,7 @@ export function repository() {
     return run(args).toString().replace(/\r\n?/g, "\n");
   }
   const branch = run(["branch", "--show-current"], false).toString().trim() || "detached";
-  function target(mode: string, base: string | undefined, commit: string): Target {
+  function target(mode: string, base: string | undefined, commit: string, dryRun = false): Target {
     const pin = (rev: string) =>
       text("rev-parse", "--verify", "--end-of-options", rev + "^{commit}").trim();
     if (mode === "release") {
@@ -88,7 +93,8 @@ export function repository() {
         if (!r.exitCode && r.stdout.toString().trim())
           base = "origin/" + r.stdout.toString().trim();
       }
-      return { mode: "branch", ref: base || "origin/main", candidate: pin("HEAD") };
+      if (!dryRun) run(["fetch", "origin", "--quiet"], false);
+      return { mode: "branch", ref: pin(base || "origin/main"), candidate: pin("HEAD") };
     }
     throw Error("no review target: clean main checkout and no forced mode");
   }
@@ -99,11 +105,18 @@ export function repository() {
     );
   }
   function checkout(candidate: string, dir: string) {
+    const originRefs = run([
+      "for-each-ref",
+      "--format=update %(refname) %(objectname)",
+      "refs/remotes/origin/",
+    ]);
     // This CLI has finished reading the source repo. Keep its index and worktree
     // overrides out of the clone, reviewer processes and parallel checks.
     for (const key of text("rev-parse", "--local-env-vars").trim().split("\n"))
       delete process.env[key];
-    run(["clone", "--quiet", "--shared", "--no-checkout", "--", repo, dir]);
+    // Keep origin/main distinct from a potentially stale local main.
+    run(["clone", "--quiet", "--shared", "--no-checkout", "--origin", "source", "--", repo, dir]);
+    if (originRefs.length) run(["-C", dir, "update-ref", "--stdin"], true, originRefs);
     run([
       "-C",
       dir,
@@ -120,7 +133,7 @@ export function repository() {
   function bundle(
     { mode, ref, candidate }: Target,
     extra: string,
-    options: Pick<Options, "dataset" | "path" | "continue" | "dry-run">,
+    options: Pick<Options, "dataset" | "path" | "continue">,
     reviewRoot: string,
   ) {
     const scope = options.path.map((path) => {
@@ -202,7 +215,6 @@ export function repository() {
     } else if (mode === "release" && candidate) {
       diff("# Release Diff", ref, candidate);
     } else if (mode === "branch") {
-      if (!options["dry-run"]) run(["fetch", "origin", "--quiet"], false);
       diff("# Branch Diff", ref + "..." + candidate);
     } else {
       patch("# Commit Diff", scoped("show", ...patchOptions, "--format=fuller", ref));

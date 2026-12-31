@@ -410,3 +410,26 @@ test("snapshot test shells still exclude the original checkout from PATH", () =>
   expect(result.code, result.err + result.out).toBe(0);
   expect(result.out).toContain("tests exit: 0");
 });
+
+test("snapshot checks use the source's remote base even when local main is behind", () => {
+  const f = fixture();
+  f.git("checkout", "-q", "-b", "feature");
+  f.write("already-merged");
+  f.commit();
+  const base = f.git("rev-parse", "HEAD");
+  f.git("update-ref", "refs/remotes/origin/main", base);
+  f.write("feature");
+  f.commit();
+  f.write("dirty");
+  const result = f.cli(
+    "--mode",
+    "branch",
+    "--base",
+    "origin/main",
+    "--parallel-tests",
+    'git diff --name-only origin/main...HEAD > "$TRACE/paths"',
+  );
+  expect(result.code, result.err).toBe(0);
+  expect(f.read("paths")).toBe("feature\n");
+  expect(f.read("codex.prompt")).toContain("Review target: branch " + base);
+});
