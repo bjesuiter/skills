@@ -2,7 +2,7 @@
 
 Skills from [t3dotgg/tstack](https://github.com/t3dotgg/tstack). The pinned upstream revision and import date are in [vendor.json5](vendor.json5).
 
-Include `babysit-pr`, `file-pr`, `leaving-pr-comments`, `modernize`, `sol-loop`, and `takeover` when refreshing this import. Exclude the retired `full-send` and `full-stop` skills. See the [retirement history](../deprecated/README.md).
+Include `babysit-pr`, `council`, `file-pr`, `leaving-pr-comments`, `modernize`, `sol-loop`, and `takeover` when refreshing this import. Exclude the retired `full-send` and `full-stop` skills. See the [retirement history](../deprecated/README.md).
 
 Keep `takeover` for agent-assisted work on open-source projects. JB uses it infrequently today.
 
@@ -24,4 +24,4 @@ directories, so it does not emit diffs for these retired copies.
 
 Keep `leaving-pr-comments` for GitHub. When another channel needs attribution, consider a shared `public-agent-attribution` skill for messages an agent sends on JB's behalf, including email. Share the verified model or harness name and sender attribution rules, and let each channel choose its own format. Keep the GitHub callout in `leaving-pr-comments`.
 
-Exclude `council` while JB has only one subscription that can provide a council member. Bring it back once two such subscriptions are available. Claude is the likely second one.
+Keep the local two-member `council` adaptation. Resolve GPT and Claude Opus at runtime, leave material decisions to JB, and stop review rounds when no actionable issues remain.

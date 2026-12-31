@@ -4,6 +4,6 @@
   track: { type: "commit", branch: "main" },
   snapshot: {
     revision: "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
-    vendoredAt: "2026-11-18",
+    vendoredAt: "2026-12-31",
   },
 }

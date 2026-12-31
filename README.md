@@ -19,7 +19,7 @@ npx skills add bjesuiter/skills --all
 
 Use an explicit skill name when you want a specific skill. Installing all discoverable skills can include drafts. For a reproducible installation, [install from a Git tag](.changeset/README.md#install-a-fixed-snapshot).
 
-## Included Skills (41)
+## Included Skills (42)
 
 ### Core Development Workflows
 - `jb-stack-prefs` — JB's preferred stacks by use case, repository comparisons, and preference updates
@@ -72,6 +72,7 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 ### tstack
 
 - [`babysit-pr`](skills/t3dotgg-tstack/babysit-pr/SKILL.md) — Monitor pull requests through review and CI
+- [`council`](skills/t3dotgg-tstack/council/SKILL.md) — Review work or weigh decisions with OpenAI and Claude
 - [`file-pr`](skills/t3dotgg-tstack/file-pr/SKILL.md) — Open a concise pull request
 - [`leaving-pr-comments`](skills/t3dotgg-tstack/leaving-pr-comments/SKILL.md) — Write GitHub pull request comments
 - [`modernize`](skills/t3dotgg-tstack/modernize/SKILL.md) — Identify and address outdated code and practices
