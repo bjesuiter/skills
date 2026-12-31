@@ -89,7 +89,7 @@ async function main() {
     console.log(`review scope: ${coverage}. Use --path to review related files together.`);
   console.log(`bundle: ${Array.from(prompt).length} chars`);
   if (v["dry-run"]) return 0;
-  if (snapshot && revision) git.checkout(revision, snapshot.path);
+  if (snapshot && revision) git.checkout(revision, snapshot.path, target.ref);
   const required = v["require-finding"];
   async function one(p: Reviewer) {
     return validate(

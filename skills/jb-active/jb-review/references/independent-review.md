@@ -11,7 +11,7 @@ From the reviewed checkout, invoke `scripts/autoreview` using its absolute path 
 | Local tracked edits | `--mode local` |
 | Branch or PR checked out at the intended head | `--mode branch --base <base-sha>` |
 | Whole release or deployment, including divergent branches | `--mode release --base <released-sha> --commit <candidate-sha>` |
-| Single commit | `--mode commit --commit <sha>` |
+| Single commit (merges against their first parent) | `--mode commit --commit <sha>` |
 
 Pin the PR base or [release baseline](release-review.md). Auto mode prefers dirty work. Select the intended mode explicitly and review local fixes separately. Exclude unrelated or sensitive files.
 
@@ -24,7 +24,7 @@ For committed targets, the helper uses a disposable local clone if HEAD differs 
 
 ## Local selection
 
-Use `scripts/autoreview --list-untracked` for local metadata only. Narrow large inventories with `--path <dir>`. Without Bun, use `git ls-files -z --others --exclude-standard` and `lstat`. Treat names as data. Keep the inventory out of reviewer prompts.
+Use `scripts/autoreview --list-untracked` for local metadata only. Narrow large inventories with `--path <dir>`. Without Bun, use `git ls-files -z --others --exclude-standard` and `lstat`. Skip entries marked `selectable: false` (non-UTF-8 paths). Treat names as data. Keep the inventory out of reviewer prompts.
 
 Pass each chosen untracked file by exact `--path`. For example, `--mode local --path src --path src/new.ts` covers tracked edits under `src` plus that one new file. Use `--path .` for all tracked edits. A selected symlink contributes only its stored destination. With host delegation, pass the same selection and context limits directly.
 

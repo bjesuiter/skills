@@ -147,6 +147,7 @@ options:
   --mode {auto,local,uncommitted,branch,commit,release}
   --base BASE           Branch base, or required shipped revision in release mode.
   --commit COMMIT       Single commit or release candidate (default HEAD).
+                        Merge commits compare against the first parent.
                         Release compares the two trees directly.
   --path PATH           Limit to a literal repo-relative file or directory.
                         New untracked files require exact paths, even under a

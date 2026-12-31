@@ -512,3 +512,89 @@ test("snapshot checks use the source's remote base even when local main is behin
   expect(f.read("paths")).toBe("feature\n");
   expect(f.read("codex.prompt")).toContain("Review target: branch " + base);
 });
+
+test("merge reviews include changes brought in from the second parent", () => {
+  const f = fixture();
+  f.git("switch", "-c", "feature");
+  f.write("added.js", "merged-marker");
+  f.commit();
+  f.git("switch", "main");
+  f.git("merge", "--no-ff", "-m", "clean merge", "feature");
+  f.kept("added.js", "added.js", "--mode", "commit");
+  expect(f.prompt()).toContain("+merged-marker");
+});
+
+test("empty committed targets stop before reviewers and parallel checks", () => {
+  const f = fixture();
+  f.git("commit", "--allow-empty", "-m", "empty");
+  for (const args of [["commit"], ["branch", "--base", "HEAD"], ["release", "--base", "HEAD"]]) {
+    const r = f.cli("--mode", ...args, "--parallel-tests", 'touch "$TRACE/ran"');
+    expect(r.code, r.out).toBe(1);
+    expect(r.err).toContain("no changes");
+  }
+  expect(existsSync(join(f.root, "codex.prompt"))).toBeFalse();
+  expect(existsSync(join(f.root, "ran"))).toBeFalse();
+});
+
+test("shallow snapshots keep remote-only refs and the right candidate", () => {
+  const f = fixture();
+  f.git("switch", "-c", "feature");
+  f.write("remote-only");
+  f.commit();
+  f.git("switch", "main");
+  const remote = join(f.root, "upstream.git");
+  f.git("clone", "--bare", ".", remote);
+  f.git("branch", "-D", "feature");
+  f.git("remote", "add", "origin", remote);
+  f.git("fetch", "--depth=1", "origin");
+  expect(f.git("rev-parse", "--is-shallow-repository")).toBe("true");
+  f.write("base.js", "candidate");
+  f.commit();
+  f.write("base.js", "dirty");
+  const boundary = f.cli("--mode", "commit", "--commit", "origin/feature");
+  expect(boundary.err).toContain("missing first parent");
+  expect(existsSync(join(f.root, "codex.prompt"))).toBeFalse();
+  const check = [
+    "--parallel-tests",
+    "git rev-parse --verify origin/feature^{commit} && grep -q candidate base.js",
+  ];
+  for (const args of [
+    ["commit"],
+    ["release", "--base", "origin/feature"],
+    ["branch", "--base", "origin/main"],
+  ]) {
+    const r = f.cli("--mode", ...args, ...check);
+    expect(r.code, r.err + r.out).toBe(0);
+  }
+  const r = f.cli(
+    "--mode",
+    "release",
+    "--base",
+    "main",
+    "--commit",
+    "origin/feature",
+    "--parallel-tests",
+    "test -e remote-only",
+  );
+  expect(r.code, r.err + r.out).toBe(0);
+});
+
+test("invalid UTF-8 untracked names cannot block or impersonate a selected file", () => {
+  const f = fixture();
+  const raw = Buffer.concat([Buffer.from(f.repo + "/bad"), Buffer.from([255])]);
+  writeFileSync(raw, "never-send");
+  f.write("bad�", "selected-marker");
+  f.write("base.js", "tracked-marker");
+  const inventory = f.cli("--list-untracked");
+  expect(inventory.code, inventory.err).toBe(0);
+  expect(JSON.parse(inventory.out)).toContainEqual({ pathHex: "626164ff", selectable: false });
+  for (const args of [[], ["--path", "."], ["--path", ".", "--path", "bad�"]]) {
+    const r = f.cli("--mode", "local", ...args);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toContain("untracked excluded");
+    const prompt = f.read("codex.prompt");
+    expect(prompt).toContain("tracked-marker");
+    expect(prompt).not.toContain("never-send");
+    expect(prompt.includes("selected-marker")).toBe(args.includes("bad�"));
+  }
+});

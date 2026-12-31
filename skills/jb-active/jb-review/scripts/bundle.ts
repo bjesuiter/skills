@@ -94,7 +94,19 @@ export function repository() {
       (mode === "auto" && text("status", "--porcelain", "--untracked-files=normal").trim())
     )
       return { mode: "local", ref: "" };
-    if (mode === "commit") return { mode, ref: pin(commit) };
+    if (mode === "commit") {
+      const ref = pin(commit);
+      // A shallow boundary looks like a root commit to git show, exposing the entire tree.
+      if (
+        text("rev-parse", "--is-shallow-repository").trim() === "true" &&
+        !run(["rev-parse", "--verify", "--quiet", ref + "^1"], false).length &&
+        text("cat-file", "commit", ref).split("\n")[1]?.startsWith("parent ")
+      )
+        throw Error(
+          "missing first parent at shallow boundary. Deepen the checkout before reviewing this commit.",
+        );
+      return { mode, ref };
+    }
     if (mode === "branch" || (mode === "auto" && branch !== "main")) {
       const gh = !base && find("gh", repo);
       if (gh) {
@@ -116,19 +128,34 @@ export function repository() {
       !!text("status", "--porcelain", "--untracked-files=normal").trim()
     );
   }
-  function checkout(candidate: string, dir: string) {
-    const originRefs = run([
-      "for-each-ref",
-      "--format=update %(refname) %(objectname)",
-      "refs/remotes/origin/",
-    ]);
+  function checkout(candidate: string, dir: string, base: string) {
+    const shallow = text("rev-parse", "--is-shallow-repository").trim() === "true";
+    const originRefs = shallow
+      ? undefined
+      : run(["for-each-ref", "--format=update %(refname) %(objectname)", "refs/remotes/origin/"]);
     // This CLI has finished reading the source repo. Keep its index and worktree
     // overrides out of the clone, reviewer processes and parallel checks.
     for (const key of text("rev-parse", "--local-env-vars").trim().split("\n"))
       delete process.env[key];
     // Keep origin/main distinct from a potentially stale local main.
     run(["clone", "--quiet", "--shared", "--no-checkout", "--origin", "source", "--", repo, dir]);
-    if (originRefs.length) run(["-C", dir, "update-ref", "--stdin"], true, originRefs);
+    if (shallow) {
+      // Git skips shared object storage for shallow sources. Copy the pinned
+      // objects and remote branches with their shallow boundaries from this checkout.
+      run([
+        "-C",
+        dir,
+        "fetch",
+        "--quiet",
+        "--update-shallow",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "source",
+        "+refs/remotes/origin/*:refs/remotes/origin/*",
+        candidate,
+        ...(base === candidate ? [] : [base]),
+      ]);
+    } else if (originRefs?.length) run(["-C", dir, "update-ref", "--stdin"], true, originRefs);
     run([
       "-C",
       dir,
@@ -164,14 +191,13 @@ export function repository() {
       "--",
       ...scope,
     ]);
-    if (!data.length) return [];
-    const names = data.toString();
-    if (!data.equals(Buffer.from(names)))
-      throw Error("cannot safely select untracked names with invalid UTF-8");
-    return names.slice(0, -1).split("\0");
+    return splitPaths(data);
   }
   function inventory(paths: string[]) {
-    return untracked(normalizePaths(paths)).map((path) => {
+    return untracked(normalizePaths(paths)).map((raw) => {
+      const path = raw.toString();
+      if (!raw.equals(Buffer.from(path)))
+        return { pathHex: raw.toString("hex"), selectable: false };
       const info = lstatSync(join(repo, path));
       const type = info.isSymbolicLink() ? "symlink" : info.isFile() ? "file" : "other";
       return { path, type, bytes: info.size };
@@ -223,15 +249,8 @@ export function repository() {
     }
     const rawPaths = new Map<string, string>();
     function paths(...args: string[]) {
-      const bytes = run([...args, "--"]);
-      let start = 0;
-      for (let end = bytes.indexOf(0); end >= 0; end = bytes.indexOf(0, start)) {
-        const entry = bytes.subarray(start, end);
-        if (entry.length) {
-          rawPaths.set(entry.toString("hex"), entry.toString());
-        }
-        start = end + 1;
-      }
+      for (const entry of splitPaths(run([...args, "--"])))
+        rawPaths.set(entry.toString("hex"), entry.toString());
     }
     const patchOptions = ["--no-ext-diff", "--no-textconv", "--patch", "--find-renames"];
     function diff(title: string, ...refs: string[]) {
@@ -243,13 +262,14 @@ export function repository() {
       diff("# Staged Diff", "--cached");
       diff("# Unstaged Diff");
       const files = untracked(scope);
-      for (const name of files) {
-        if (!scope.includes(name)) {
+      for (const raw of files) {
+        const name = raw.toString();
+        if (!scope.includes(name) || !raw.equals(Buffer.from(name))) {
           omitted++;
           continue;
         }
         fileParts("# Untracked Files\n## " + quoted(name), readUntracked(repo, name));
-        rawPaths.set(Buffer.from(name).toString("hex"), name);
+        rawPaths.set(raw.toString("hex"), name);
       }
       if (!parts.length) {
         throw Error(
@@ -261,12 +281,13 @@ export function repository() {
     } else if (mode === "branch") {
       diff("# Branch Diff", ref + "..." + candidate);
     } else {
-      patch("# Commit Diff", scoped("show", ...patchOptions, "--format=fuller", ref));
+      const mergeDiff = "--diff-merges=first-parent";
+      patch("# Commit Diff", scoped("show", mergeDiff, ...patchOptions, "--format=fuller", ref));
       // git show prepends annotated tag messages to the first path.
       paths(
         "log",
         "--no-walk",
-        "--cc",
+        mergeDiff,
         "--no-show-signature",
         "-z",
         "--name-only",
@@ -275,6 +296,7 @@ export function repository() {
         ref,
       );
     }
+    if (!rawPaths.size) throw Error("no changes to review for the selected " + mode + " target");
     const changed = Array.from(rawPaths.values());
     for (const path of scope)
       if (!changed.some((name) => includesPath(path, name)))
@@ -305,6 +327,16 @@ export function repository() {
     };
   }
   return { repo, branch, target, inventory, bundle, needsSnapshot, checkout };
+}
+
+function splitPaths(bytes: Buffer) {
+  const entries: Buffer[] = [];
+  let start = 0;
+  for (let end = bytes.indexOf(0); end >= 0; end = bytes.indexOf(0, start)) {
+    if (end > start) entries.push(bytes.subarray(start, end));
+    start = end + 1;
+  }
+  return entries;
 }
 
 function includesPath(path: string, name: string) {
