@@ -153,14 +153,17 @@ test("fenced and nested reports, filtering before required-text checks", () => {
   const fenced = "\x60\x60\x60json\n" + JSON.stringify(report) + "\n\x60\x60\x60";
   expect(extract(fenced)).toEqual(report);
   expect(extract(JSON.stringify({ result: JSON.stringify(fenced) }))).toEqual(report);
-  expect(() => validate(extract(fenced), new Set(), ["Planted"])).toThrow("required finding text");
+  expect(() => validate(extract(fenced), [], ["Planted"])).toThrow("required finding text");
 });
 test("ignores checkout executables, symlinks into checkout and local .env", () => {
   const f = setup();
   const name = "fake-review-bin";
   writeFileSync(join(f.repo, name), "#!/bin/sh\nexit 55\n", { mode: 0o755 });
   symlinkSync(join(f.repo, name), join(f.root, name));
+  symlinkSync(join(f.repo, name), join(f.root, "bun"));
+  symlinkSync(join(f.repo, name), join(f.repo, "bun"));
   f.env.PATH = f.repo + ":" + f.root + ":" + f.env.PATH;
+  expect(f.command([join(import.meta.dir, "test-review-harness"), "--help"]).code).toBe(0);
   f.env.CODEX_BIN = name;
   f.write("bunfig.toml", 'preload = ["./preload.ts"]');
   f.write("preload.ts", "process.exit(55)");

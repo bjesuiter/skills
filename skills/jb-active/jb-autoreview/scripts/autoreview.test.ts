@@ -128,3 +128,17 @@ test("rejects paths outside the repository", () => {
     expect(r.err).toContain("finding 0 uses invalid file path: " + path);
   }
 });
+
+test("ambiguous UTF-8 replacement spelling cannot identify a changed file", () => {
+  const f = fixture();
+  const blob = f.git("rev-parse", ":base.js");
+  const input = Buffer.from(
+    ["\xf6", "\xff"].map((byte) => "100644 " + blob + "\tgr" + byte + "sse.js\n").join(""),
+    "latin1",
+  );
+  expect(f.command(["git", "update-index", "--index-info"], input).code).toBe(0);
+  f.git("commit", "-q", "-m", "two distinct names");
+  const result = f.review("gr\ufffdsse.js", "--mode", "commit");
+  expect(result.err).toContain("ignored out-of-scope");
+  expect(result.code).toBe(0);
+});

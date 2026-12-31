@@ -112,7 +112,7 @@ function checkFinding(f: unknown, index: number): asserts f is Finding {
 }
 export function validate(
   data: Record<string, unknown>,
-  changed: Set<string>,
+  changed: string[],
   required: string[],
 ): Report {
   keys(data, schema.required, "review JSON");

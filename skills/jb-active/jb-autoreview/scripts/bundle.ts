@@ -82,7 +82,7 @@ export function repository() {
   }
   function bundle({ mode, ref }: { mode: string; ref: string }, extra: string, datasets: string[]) {
     const parts: string[] = [];
-    const changed = new Set<string>();
+    const rawPaths = new Map<string, string>();
     function paths(...args: string[]) {
       const bytes = run(args);
       const entries: Buffer[] = [];
@@ -91,7 +91,7 @@ export function repository() {
         const entry = bytes.subarray(start, end);
         if (entry.length) {
           entries.push(entry);
-          changed.add(entry.toString());
+          rawPaths.set(entry.toString("hex"), entry.toString());
         }
         start = end + 1;
       }
@@ -144,7 +144,7 @@ export function repository() {
       return `# Dataset: ${file.replace(/^(?:\.\/)+/, "")}\n${read(file)}`;
     });
     return {
-      changed,
+      changed: Array.from(rawPaths.values()),
       prompt: buildPrompt(
         repo,
         ref ? mode + " " + ref : mode,
@@ -191,15 +191,18 @@ function quoted(name: string) {
   );
   return escaped === name ? name : '"' + escaped + '"';
 }
-export function matchPath(name: string, paths: Set<string>) {
+export function matchPath(name: string, paths: string[]) {
   const clean = (s: string) =>
     s
       .split("/")
       .filter((p) => p && p !== ".")
       .join("/") || ".";
-  for (const s of [name, name.trim(), clean(name), clean(name.trim())]) if (paths.has(s)) return s;
+  for (const s of [name, name.trim(), clean(name), clean(name.trim())]) {
+    const exact = paths.filter((path) => path === s);
+    if (exact.length) return exact.length === 1 ? s : undefined;
+  }
   const wanted = clean(name.trim()).normalize();
-  const matches = [...paths].filter((p) =>
+  const matches = paths.filter((p) =>
     [p, p.trim(), quoted(p)].some((s) => s.normalize() === wanted),
   );
   return matches.length === 1 ? matches[0] : undefined;
