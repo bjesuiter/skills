@@ -3,7 +3,7 @@
 Count the sessions in which each installed skill was used. Run from the `jb-skill-audit` directory:
 
 ```bash
-uv run python scripts/audit_usage.py --days 90 --json "$(mktemp -d)/usage.json"
+bun scripts/audit_usage.bun.ts --days 90 --json "$(mktemp -d)/usage.json"
 ```
 
 Add `--repo PATH` for a repository's project skills and `--no-global` to leave out the global ones. The scan streams every Codex, Claude Code, and Pi session in the window, including subagents and compressed Codex rollouts.

@@ -5,10 +5,14 @@
   "scripts": {
     "changeset": "changeset",
     "release:version": "changeset version",
-    "check:skills": "bunx skills add . --list"
+    "check:skills": "bunx skills add . --list",
+    "check:skill-audit": "oxlint --type-aware --type-check --deny-warnings .agents/skills/jb-skill-audit/scripts && bun test ./.agents/skills/jb-skill-audit/scripts"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
-    "json5": "2.2.3"
+    "@types/bun": "^1.5.0",
+    "json5": "2.2.3",
+    "oxlint": "^1.100.0",
+    "tsrs": "^7.1.1"
   }
 }

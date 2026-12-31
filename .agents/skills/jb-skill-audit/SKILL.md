@@ -9,6 +9,8 @@ metadata:
 
 Route each request to the analyses that apply, then propose changes for JB to decide.
 
+The scripts require Bun. Install `zstd` to include compressed Codex sessions.
+
 ## Set the Scope
 
 Audit JB's global skills unless the request names a repository, directory, or skill. State the scope before continuing.

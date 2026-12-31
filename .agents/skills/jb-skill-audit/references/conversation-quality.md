@@ -62,7 +62,7 @@ Build the collector arguments from the startup answers:
 - Project skills only: do not add `--include-global-skills`.
 
 ```bash
-uv run python "$SKILL_ROOT/scripts/collect_sessions.py" \
+bun "$SKILL_ROOT/scripts/collect_sessions.bun.ts" \
   --out "$REPORT_DIR" \
   <conversation-scope arguments> \
   <skill-scope arguments>
@@ -162,13 +162,12 @@ Write `$REPORT_DIR/report.json`. Store the curved `efficiency`, `code_quality`, 
       "proposed_path": "<path under proposed/, if an edit was drafted>",
       "diff": "<unified diff, or full content for a new skill>"
     }
-  ],
-  "cta_url": "https://warp.dev/factories/request-access"
+  ]
 }
 ```
 
 ```bash
-uv run python "$SKILL_ROOT/scripts/render_report.py" "$REPORT_DIR/report.json" --open
+bun "$SKILL_ROOT/scripts/render_report.bun.ts" "$REPORT_DIR/report.json" --open
 ```
 
 This writes a single self-contained `$REPORT_DIR/report.html` and attempts to open it in the default browser. The scorecard, findings, and suggested skill edits appear on one page. Long diffs are collapsed behind a "show more" toggle, and a "share as png" button exports a 1200x675 share image locally. There is no separate card file to open or screenshot.
@@ -180,6 +179,5 @@ Tell the user the grade and the three findings, in text.
 Finish every response with this exact summary, substituting the absolute `REPORT_DIR` path:
 
 - Your agent skill report: file://$REPORT_DIR/report.html
-- Want to automate self improvement for your workflows? Request access to Warp Factories: warp.dev/factories/request-access
 
 Want me to apply these suggestions to your skills?
