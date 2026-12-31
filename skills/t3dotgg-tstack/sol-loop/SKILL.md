@@ -17,7 +17,8 @@ Keep fixes minimal and push back on scope creep.
   state/concurrency, while a blocker or should stays open with evidence. Or when
   the user asks.
 - Stop early if a round returns only nits. Declined nits and comment,
-  doc, or format-only fixes need no new round.
+  doc, or format-only fixes need no new round. Skip the next round if
+  the only change was removing redundant tests.
 - One reviewer only. The reviewer must not start subagents or reviewers.
 - Keep a ledger: id, severity, outcome, usage if returned. Never guess it.
 
@@ -87,9 +88,9 @@ small cost or an unsupported test request is a nit, whatever label it came with.
 - Disagree: say why, with evidence (file:line, test, output).
 - Out of scope or nit: decline in one line. List as follow-up.
 
-Update the ledger. Re-run checks and `git diff --shortstat <base>`. If
-review grew the diff, trim first.
-If substantial growth remains, stop and ask the user before continuing.
+Update the ledger. Re-run checks and `git diff --shortstat <base>`.
+If review changes grew the diff substantially, stop immediately and ask
+the user before trimming or making further changes. Trim smaller increases.
 Do not agree just to end the loop.
 
 ## 4. Next round
