@@ -3,7 +3,7 @@
   url: "https://github.com/t3dotgg/tstack",
   track: { type: "commit", branch: "main" },
   snapshot: {
-    revision: "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    revision: "b4260d887cf22bd26617cdf86847138577d46414",
     vendoredAt: "2026-12-31",
   },
 }

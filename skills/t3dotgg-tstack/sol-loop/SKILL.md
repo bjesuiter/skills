@@ -68,6 +68,7 @@ See: git diff <base> [-- <paths>]; git status --short (read untracked).
 Read surrounding code. Find bugs, broken callers, mismatch with intent.
 Skip style unless it hides a bug. Hold to the smallest change. Flag unnecessary
 code, guards or tests and suggest what to delete, trim or combine.
+Skip test requests for purely cosmetic UI changes.
 Request a test only for a realistic regression that existing checks miss.
 Name the regression and explain the gap. Other paths, rare cases, small
 performance gains and extra compatibility are nits.

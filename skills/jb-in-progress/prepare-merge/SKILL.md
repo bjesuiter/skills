@@ -26,7 +26,8 @@ or API. Verify both are off after making changes. If you
 cannot establish or enforce that state, stop and report the blocker. Report
 any settings or enrollment you changed.
 
-When the user requests changes to an open PR, record its draft and
+When the user requests changes, check the live PR before changing its status.
+If closed or merged, stop and report its state. Otherwise record its draft and
 `WIP:` status, then add any missing markers before editing. Answer clarification questions without
 changing PR status. Keep both markers until the fixes are verified and
 pushed. Remove only the markers you added and rerun the live gate.
