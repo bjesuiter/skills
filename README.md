@@ -19,7 +19,7 @@ npx skills add bjesuiter/skills --all
 
 Use an explicit skill name when you want a specific skill. Installing all discoverable skills can include drafts. For a reproducible installation, [install from a Git tag](.changeset/README.md#install-a-fixed-snapshot).
 
-## Included Skills (43)
+## Included Skills (44)
 
 ### Core Development Workflows
 - `jb-stack-prefs` — JB's preferred stacks by use case, repository comparisons, and preference updates
@@ -37,6 +37,8 @@ Use an explicit skill name when you want a specific skill. Installing all discov
 - `jb-clawpatch-review` — Clawpatch semantic repo review, persistent findings reports, explicit fixes, and revalidation
 - `jb-test-audit` — Router for test analyses: runs or suggests the value, event-waiting, isolation, and coverage-gap checks that apply, with shared evidence and validation steps
 - `jb-tooling-audit` — Use `$jb-tooling-audit speed` to rank local development speedups, or audit feedback speed, CI, incremental checks, agent readiness, tool upgrades, and redundant tooling
+
+- [`database-deslop`](skills/reylosql-database-deslop/database-deslop/SKILL.md) — SQL schema, migration, transaction and query audit/design, with Cloudflare D1 and Drizzle guidance
 
 ### Browser & Web Testing
 - `jb-browser-testing` — Browser testing workflows and patterns

@@ -1,0 +1,9 @@
+{
+  repo: "reylosql/database-deslop",
+  url: "https://github.com/reylosql/database-deslop.git",
+  track: { type: "commit", branch: "main" },
+  snapshot: {
+    revision: "97727802b3ab373bb0c7e88a2466fd0b9beb330f",
+    vendoredAt: "2027-01-01",
+  },
+}
