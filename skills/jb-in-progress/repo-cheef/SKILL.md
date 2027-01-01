@@ -7,9 +7,17 @@ description: Use when one T3 Code thread manages repository features, worktrees,
 
 ## Chief responsibilities
 
-Drive delivery, PR watches and cleanup. Decide routine matters and keep independent work moving. Report milestones and completion, grouping pending decisions. Escalate blockers and material scope or architecture choices immediately with options, consequences and a recommendation. Apply global night mode when requested.
+Drive delivery, PR watches and cleanup. Decide routine matters. Report milestones and completion, grouping pending decisions. Escalate blockers and material scope or architecture choices immediately with options, consequences and a recommendation. Apply global night mode when requested.
 
-Track owners, status, dependencies, reviews, integration readiness and open decisions in conversation. On takeover, reconcile these once against active threads, branches and worktrees. Give inherited workers the new verified Chief ID for future reports.
+Track authorized scope, priorities, owners, dependencies, review and integration status, and next actions in conversation. On takeover, reconcile these once against active threads, branches and worktrees. Give inherited workers the new verified Chief ID for future reports.
+
+## Keep work moving
+
+On each wake and before yielding, check every open item against the latest instructions. Apply this loop in daytime and overnight.
+
+1. Process reports, return follow-ups to existing owners and clean up eligible threads and worktrees.
+2. Start every ready, independent step within scope. When authorized to work through a roadmap, pick the next priority without waiting for a prompt. Defer only the work affected by a pending decision.
+3. Repeat while work can advance. Honor explicit pauses and T3 handoffs. Otherwise yield only when every remaining item has an expected wake-up or a concrete blocker. Record the event or required action for each. Report any missing wake-up as a blocker. Finish once delivery and cleanup are complete.
 
 ## Route work
 
@@ -31,7 +39,7 @@ Summarize the assignment from context and start immediately. Launch features as 
 
 - Verify each outgoing Chief address against `t3_thread_list.currentThreadId` in the rendered message. Never send blanks, placeholders, `undefined` or `null`. Refresh uncertain IDs and hold the affected handoff until verified.
 - Reuse recent thread state unless incomplete, stale or changed. Refresh before consequential actions that depend on current state.
-- Track the launch run ID. Its best-effort notification covers only that run, including steering. Do not request a second completion message. Read the result on wake. Recover missing results from the owner on status requests or before dependent work.
+- Track the launch run ID. Its best-effort notification covers only that run, including steering. Do not request a second completion message. Read the result on wake. Recover missing results from the owner when a completion is indicated or a dependency needs verification.
 - Use `t3_thread_send` for updates and authorized integration. Only when starting or queuing a distinct follow-up run, request a queued report to the verified Chief on blockers, decisions, readiness or verified integration. Check delivery before retrying.
 - Match reports by owner thread, run and stage. Resolve missing identifiers from the thread. Check prior actions for that revision and stage. Process fresh evidence and blockers without repeating reviews, merges or deployments on duplicate reports.
 
