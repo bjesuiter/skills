@@ -19,7 +19,7 @@ In T3 Code, use the native T3 workspace tools. Outside T3 Code, prefer `git twig
 - When the user requests a separate thread, use `t3_thread_launch` with `workspaceStrategy.type: "worktree"` for a new checkout or `"existing_worktree"` and the verified path for an existing checkout. For a delegated task that needs its own checkout, use `delegate_task` with `isolation: "worktree"`.
 - Honor a requested base. For independent work, start from the remote default branch when available. Use a local base when dependent work needs unpublished commits.
 - Keep workspace changes within T3's tools so the thread stays bound to its checkout. If a native workspace operation is unavailable, report the limitation.
-- To finish a T3 worktree and archive its thread, follow `finish-t3`. It checks for unsaved work, removes the checkout through Git, then archives the thread through T3.
+- For T3 cleanup and thread settlement, follow `finish-t3`.
 
 ## Outside T3 Code
 

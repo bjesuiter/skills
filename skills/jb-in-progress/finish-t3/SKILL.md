@@ -1,13 +1,13 @@
 ---
 name: finish-t3
-description: Finish a T3 Code worktree and archive its thread. By default, check OpenLoops and unsaved work. Use deep-check to also inspect unique ignored files or no-checks or skip-checks to skip both checks.
+description: In T3 Code, use for “finish”, “und finish”, “dann finish”, “finish t3” or “finish-t3”. Check open work, remove the worktree and settle the thread.
 ---
 
 # Finish T3
 
 Check that the thread's work is accounted for, remove the finished worktree,
-then archive the thread. This skill performs no merge. Treat an invocation as
-permission to finish and archive under the selected mode.
+then settle the thread. Complete preceding requests first. This skill performs
+no merge.
 
 ## 1. Identify the thread and mode
 
@@ -72,7 +72,7 @@ Only when `deep-check` is requested, read and complete
 [the deep-check procedure](references/deep-check.md) before cleanup. Leave
 that reference and its script unloaded in standard mode.
 
-## 4. Finish and archive
+## 4. Finish and settle
 
 In standard and deep-check modes, proceed once every OpenLoop and preservation
 finding has a verified disposition. In `no-checks` mode, retain the branch.
@@ -89,12 +89,14 @@ and offer deep-check; do not silently expand the check or force deletion.
 
 Verify the target is absent from `git worktree list`. Removal is the final
 workspace operation: changing the shell directory does not rebind T3's thread.
-Then call `t3_thread_organize` with `action: "archive"`, omitting `threadId`
+Then call `t3_thread_organize` with `action: "settle"`, omitting `threadId`
 for this thread or supplying the verified thread/environment for another one.
-Archive only after cleanup succeeds. If tools are unavailable or an operation
-fails, retain the thread as active and report the incomplete step.
+Require T3 confirmation. For this thread, report settlement as scheduled
+for turn end. A failed turn or queued message cancels it. For another thread,
+verify its settled status. If cleanup or settlement fails, report the incomplete
+step. Leave the thread unarchived.
 
-Report the mode, removed worktree, retained branches, and archive outcome
+Report the mode, removed worktree, retained branches, and settlement outcome
 concisely. In `no-checks` mode, state that OpenLoop and preservation checks
 were skipped. Otherwise report their results and state that ignored files
 were excluded in standard mode. Link mentioned artifacts and use the returned
